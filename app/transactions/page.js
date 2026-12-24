@@ -21,6 +21,7 @@ const newEntry = (tx_date = "") => ({
   merchant: "",
   tx_date,
   account: "",
+  bank_id: "",
   from_account: "",
   to_account: "",
   category_id: "",
@@ -32,6 +33,7 @@ const money = (amount) =>
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [banks, setBanks] = useState([]);
   const [entry, setEntry] = useState(newEntry());
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState("all");
@@ -46,6 +48,7 @@ export default function TransactionsPage() {
     if (!response.ok) throw new Error(result.message || "Could not load transactions.");
     setTransactions(result.transactions || []);
     setCategories(result.categories || []);
+    setBanks(result.banks || []);
   }
 
   useEffect(() => {
@@ -192,8 +195,12 @@ export default function TransactionsPage() {
                 </>
               ) : (
                 <>
-                  <Field label="Account">
-                    <input className="input" placeholder="Cash or card" value={entry.account} onChange={(e) => setEntry({ ...entry, account: e.target.value })} />
+                  <Field label="Bank">
+                    <select className="input" required value={entry.bank_id} onChange={(e) => setEntry({ ...entry, bank_id: e.target.value })}>
+                      <option value="">Choose a bank</option>
+                      <option value="manual">Cash / Other</option>
+                      {banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}
+                    </select>
                   </Field>
                   <Field label="Merchant / description">
                     <input className="input" placeholder="Bottle shop" value={entry.merchant} onChange={(e) => setEntry({ ...entry, merchant: e.target.value })} />
@@ -230,7 +237,7 @@ export default function TransactionsPage() {
 
           <div className="mt-5 space-y-4">
             {visible.map((item) => (
-              <TransactionCard key={item.id} item={item} categories={categories} onSave={updateTransaction} onDelete={deleteTransaction} />
+              <TransactionCard key={item.id} item={item} categories={categories} banks={banks} onSave={updateTransaction} onDelete={deleteTransaction} />
             ))}
             {visible.length === 0 && <p className="py-8 text-center text-slate-500">No matching transactions.</p>}
           </div>
@@ -244,12 +251,13 @@ function Field({ label, children }) {
   return <label className="block text-sm font-medium">{label}{children}</label>;
 }
 
-function TransactionCard({ item, categories, onSave, onDelete }) {
+function TransactionCard({ item, categories, banks, onSave, onDelete }) {
   const [type, setType] = useState(item.type);
   const [amount, setAmount] = useState(transactionAmount(item) ?? "");
   const [date, setDate] = useState(transactionDate(item) || "");
   const [merchant, setMerchant] = useState(item.merchant || "");
   const [account, setAccount] = useState(item.account || "");
+  const [bankId, setBankId] = useState(item.bank_id || "");
   const [categoryId, setCategoryId] = useState(item.category_id || "");
   const [fromAccount, setFromAccount] = useState(item.from_account || "");
   const [toAccount, setToAccount] = useState(item.to_account || "");
@@ -261,6 +269,7 @@ function TransactionCard({ item, categories, onSave, onDelete }) {
     setDate(transactionDate(item) || "");
     setMerchant(item.merchant || "");
     setAccount(item.account || "");
+    setBankId(item.bank_id || "");
     setCategoryId(item.category_id || "");
     setFromAccount(item.from_account || "");
     setToAccount(item.to_account || "");
@@ -301,7 +310,13 @@ function TransactionCard({ item, categories, onSave, onDelete }) {
           </>
         ) : (
           <>
-            <Field label="Account"><input className="input" value={account} onChange={(e) => setAccount(e.target.value)} /></Field>
+            <Field label="Bank">
+              <select className="input" required value={bankId} onChange={(e) => setBankId(e.target.value)}>
+                <option value="">Choose a bank</option>
+                <option value="manual">Cash / Other</option>
+                {banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}
+              </select>
+            </Field>
             <Field label="Category">
               <select className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
                 <option value="">Uncategorized</option>
@@ -320,6 +335,7 @@ function TransactionCard({ item, categories, onSave, onDelete }) {
             tx_date: date || null,
             merchant,
             account,
+            bank_id: bankId || "manual",
             category_id: categoryId || null,
             from_account: fromAccount,
             to_account: toAccount,

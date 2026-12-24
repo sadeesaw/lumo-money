@@ -56,14 +56,22 @@ export async function POST(request) {
     );
   }
 
+  const bankId = typeof body.bank_id === "string" && body.bank_id !== "manual" ? body.bank_id : null;
+  const db = database();
+  let selectedBank = null;
+  if (bankId) {
+    const { data, error } = await db.from("banks").select("id, name").eq("id", bankId).eq("user_id", "default").maybeSingle();
+    if (error || !data) return Response.json({ ok: false, message: "Choose a saved bank profile." }, { status: 400 });
+    selectedBank = data;
+  }
+
   const merchant = typeof body.merchant === "string" ? body.merchant.trim() : "";
-  const { data, error } = await database()
+  const { data, error } = await db
     .from("transactions")
     .insert({
       user_id: "default",
-      bank_name: typeof body.bank_name === "string" && body.bank_name.trim()
-        ? body.bank_name.trim()
-        : "Manual",
+      bank_id: selectedBank?.id || null,
+      bank_name: selectedBank?.name || (type === "Withdrawal" ? fromAccount : "Manual"),
       tx_date: body.tx_date || null,
       tx_time: body.tx_time || null,
       type,
@@ -102,6 +110,19 @@ export async function PATCH(request) {
   }
 
   const updates = {};
+
+  if (Object.hasOwn(body, "bank_id")) {
+    const bankId = typeof body.bank_id === "string" && body.bank_id !== "manual" ? body.bank_id : null;
+    if (bankId) {
+      const { data: selectedBank, error } = await database().from("banks").select("id, name").eq("id", bankId).eq("user_id", "default").maybeSingle();
+      if (error || !selectedBank) return Response.json({ ok: false, message: "Choose a saved bank profile." }, { status: 400 });
+      updates.bank_id = selectedBank.id;
+      updates.bank_name = selectedBank.name;
+    } else {
+      updates.bank_id = null;
+      updates.bank_name = "Manual";
+    }
+  }
 
   if (Object.hasOwn(body, "category_id")) updates.category_id = body.category_id || null;
   if (Object.hasOwn(body, "merchant")) updates.merchant = body.merchant?.trim() || null;

@@ -70,7 +70,7 @@ export async function GET() {
   });
 
   return Response.json(
-    { ok: true, transactions, categories: categoriesResult.data },
+    { ok: true, transactions, categories: categoriesResult.data, banks: banksResult.data || [] },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
