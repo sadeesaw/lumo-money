@@ -2,14 +2,16 @@
 
 Lumo Money is a personal finance tracker built for the practical reality of banking in Sri Lanka, where open-banking APIs are not commonly available to individual users. It turns compatible bank SMS alerts into transactions through an iPhone Shortcut and a configurable, no-regex template matcher.
 
+**Platform support:** Automatic SMS capture currently works on iPhone through Apple Shortcuts. The web app itself can be opened on mobile or desktop, but Android SMS forwarding is not implemented.
+
 The project is designed around low-friction capture: users configure a bank's SMS format once, then matching alerts are categorized and saved automatically. When a message does not match a saved format, Lumo Money preserves the original SMS in the review queue so it can be inspected later.
 
 ## Features
 
-- **Dashboard:** Income, expenses, net balance, month and bank filters, recent transactions, and spending by category.
+- **Dashboard:** Income, expenses, net balance, year, month, and bank filters, recent transactions, and category-colored spending by category. The month filter defaults to the last 12 months.
 - **Transactions And Review:** Search transactions, update transaction details, categorize recognized activity, and inspect unrecognized SMS alerts.
 - **Manual Entries:** Record cash purchases, ATM withdrawals, transfers, and other transactions when there is no bank SMS.
-- **Bank Profiles And Templates:** Add, edit, and delete bank profiles. Credit and debit templates are configured independently and can be previewed with sample SMS text.
+- **Bank Profiles And Templates:** Add, edit, and delete bank profiles. Credit and debit templates are configured independently and can be previewed with sample SMS text. Profiles can also store credit account endings and debit card endings to identify the bank.
 - **Template Builder:** Describe SMS formats with readable placeholders such as `{amount}`, `{merchant}`, `{date}`, `{time}`, and `{account}`. No regex is required in the UI.
 - **Categories And Rules:** Manage categories and merchant keyword rules, including retroactive application to existing transactions.
 - **Authentication:** Email and password sign-in through Supabase Auth.
@@ -122,7 +124,7 @@ It returns connection status and a category count; it does not return credential
 
 ## Current Scope And Next Steps
 
-This is an early, single-user version. It does not yet provide multi-user data isolation, a shared bank-template library, Google sign-in, or Android SMS automation. The iPhone must be powered on and connected when a matching message arrives. SMS formats vary by bank and may change, so templates should be tested against real examples before relying on automatic categorization. Card suffixes can be captured, but named card aliases are not configurable yet. If a date is absent from an SMS, it must be entered manually.
+This is an early, single-user version. Automatic SMS capture is iPhone-only and uses an iOS Shortcuts personal automation; Android SMS automation is not available. The web app can still be used from other devices for manual entries and transaction review. It does not yet provide multi-user data isolation, a shared bank-template library, or Google sign-in. The iPhone must be powered on and connected when a matching message arrives. SMS formats vary by bank and may change, so templates should be tested against real examples before relying on automatic categorization. Card suffixes can be captured, but named card aliases are not configurable yet. If a date is absent from an SMS, it must be entered manually.
 
 ## Privacy And Security Notes
 
