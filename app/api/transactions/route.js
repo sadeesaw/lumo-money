@@ -65,6 +65,12 @@ export async function POST(request) {
     selectedBank = data;
   }
 
+  const eventId = typeof body.event_id === "string" && body.event_id ? body.event_id : null;
+  if (eventId) {
+    const { data: selectedEvent, error: eventError } = await db.from("events").select("id").eq("id", eventId).eq("user_id", "default").maybeSingle();
+    if (eventError || !selectedEvent) return Response.json({ ok: false, message: "Choose a saved event." }, { status: 400 });
+  }
+
   const merchant = typeof body.merchant === "string" ? body.merchant.trim() : "";
   const { data, error } = await db
     .from("transactions")
@@ -81,6 +87,7 @@ export async function POST(request) {
       to_account: toAccount || null,
       merchant: merchant || (type === "Withdrawal" ? "ATM withdrawal" : type === "Transfer" ? "Account transfer" : null),
       category_id: body.category_id || null,
+      event_id: eventId,
       raw_sms: `Manual entry: ${type}${merchant ? ` — ${merchant}` : ""}`,
       message_fingerprint: createHash("sha256").update(randomUUID()).digest("hex"),
     })
@@ -122,6 +129,15 @@ export async function PATCH(request) {
       updates.bank_id = null;
       updates.bank_name = "Manual";
     }
+  }
+
+  if (Object.hasOwn(body, "event_id")) {
+    const eventId = typeof body.event_id === "string" && body.event_id ? body.event_id : null;
+    if (eventId) {
+      const { data: selectedEvent, error } = await database().from("events").select("id").eq("id", eventId).eq("user_id", "default").maybeSingle();
+      if (error || !selectedEvent) return Response.json({ ok: false, message: "Choose a saved event." }, { status: 400 });
+    }
+    updates.event_id = eventId;
   }
 
   if (Object.hasOwn(body, "category_id")) updates.category_id = body.category_id || null;

@@ -15,6 +15,7 @@ export default function Home() {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [bankProfiles, setBankProfiles] = useState([]);
+  const [events, setEvents] = useState([]);
   const [today, setToday] = useState("2026-12-24");
   const [year, setYear] = useState("all");
   const [month, setMonth] = useState("12months");
@@ -36,6 +37,7 @@ export default function Home() {
         setTransactions(result.transactions || []);
         setCategories(result.categories || []);
         setBankProfiles(result.banks || []);
+        setEvents(result.events || []);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -73,6 +75,11 @@ export default function Home() {
       : month === "all" || transactionMonth === month;
     return matchesYear && matchesMonth && (bank === "all" || item.bank_name === bank);
   });
+
+  const investmentCategoryIds = new Set(categories.filter((item) => item.name.toLowerCase().includes("investment")).map((item) => item.id));
+  const totalInvestments = transactions.filter((item) => item.type === "Debit" && investmentCategoryIds.has(item.category_id)).reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const eventTotals = events.map((event) => ({ ...event, total: transactions.filter((item) => item.event_id === event.id && item.type === "Debit").reduce((sum, item) => sum + Number(item.amount || 0), 0) })).filter((event) => event.total > 0).sort((a, b) => b.total - a.total);
+  const maxEvent = Math.max(1, ...eventTotals.map((item) => item.total));
 
   const income = filtered
     .filter((item) => item.type === "Credit")
@@ -126,10 +133,11 @@ export default function Home() {
           <p className="rounded-2xl bg-white p-6 text-rose-600">{error}</p>
         ) : (
           <>
-            <section className="grid gap-3 sm:grid-cols-3">
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <Kpi title="Income" amount={income} />
               <Kpi title="Expenses" amount={expenses} />
               <Kpi title="Net balance" amount={income - expenses} />
+              <Kpi title="Total Investments" amount={totalInvestments} />
             </section>
 
             <section className="mt-5 grid gap-4 lg:grid-cols-5">
@@ -172,6 +180,19 @@ export default function Home() {
                       <div className="h-2 rounded-full bg-slate-100">
                         <div className="h-2 rounded-full" style={{ width: `${Math.max(5, amount / maxCategory * 100)}%`, backgroundColor: categories.find((category) => category.name === name)?.color || "#1d3557" }} />
                       </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2">
+                <h2 className="font-semibold">Event Spending</h2>
+                <p className="mt-1 text-sm text-slate-500">All-time spending across months</p>
+                <div className="mt-5 space-y-4">
+                  {eventTotals.length === 0 ? <p className="text-sm text-slate-500">Create an event and assign transactions to see spending here.</p> : eventTotals.map((event) => (
+                    <div key={event.id}>
+                      <div className="mb-2 flex justify-between gap-3 text-sm"><span className="break-words">{event.name}</span><span className="whitespace-nowrap">{money(event.total)}</span></div>
+                      <div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-slate-800" style={{ width: String(Math.max(5, event.total / maxEvent * 100)) + "%" }} /></div>
                     </div>
                   ))}
                 </div>

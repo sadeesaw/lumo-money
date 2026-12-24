@@ -8,6 +8,9 @@ const emptyRule = { keyword: "", category_id: "", retroactive: false };
 export default function CategoriesPage() {
   const [categories, setCategories] = useState([]);
   const [rules, setRules] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [eventName, setEventName] = useState("");
+  const [editingEvent, setEditingEvent] = useState("");
   const [category, setCategory] = useState(emptyCategory);
   const [rule, setRule] = useState(emptyRule);
   const [editingCategory, setEditingCategory] = useState("");
@@ -21,6 +24,10 @@ export default function CategoriesPage() {
     if (!response.ok) throw new Error(result.message || "Could not load categories.");
     setCategories(result.categories || []);
     setRules(result.rules || []);
+    const eventsResponse = await fetch("/api/events", { cache: "no-store" });
+    const eventsResult = await eventsResponse.json();
+    if (!eventsResponse.ok) throw new Error(eventsResult.message || "Could not load events.");
+    setEvents(eventsResult.events || []);
   }
 
   useEffect(() => {
@@ -103,6 +110,40 @@ export default function CategoriesPage() {
     } catch (err) {
       setError(err.message);
     }
+  }
+
+  async function saveEvent(event) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/events", {
+        method: editingEvent ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingEvent || undefined, name: eventName }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not save event.");
+      setEventName("");
+      setEditingEvent("");
+      setNotice(editingEvent ? "Event updated." : "Event saved.");
+      await loadData();
+    } catch (err) { setError(err.message); }
+  }
+
+  async function deleteEvent(item) {
+    if (!window.confirm("Delete event " + item.name + "? Transactions will stay saved without an event.")) return;
+    try {
+      const response = await fetch("/api/events", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not delete event.");
+      setNotice("Event deleted.");
+      await loadData();
+    } catch (err) { setError(err.message); }
   }
 
   function beginCategoryEdit(item) {
@@ -260,6 +301,20 @@ export default function CategoriesPage() {
             </div>
           </section>
         </div>
+
+        <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+          <h2 className="text-lg font-semibold">Events</h2>
+          <p className="mt-1 text-sm text-slate-500">Create events, then assign transactions to see their combined spending across months.</p>
+          <form onSubmit={saveEvent} className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <input required value={eventName} onChange={(event) => setEventName(event.target.value)} placeholder="Event name, for example Serendisco" className="input sm:flex-1" />
+            <button className="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white">{editingEvent ? "Update Event" : "Add Event"}</button>
+            {editingEvent && <button type="button" onClick={() => { setEditingEvent(""); setEventName(""); }} className="rounded-lg border px-4 py-2">Cancel</button>}
+          </form>
+          <div className="mt-4 space-y-2">
+            {events.length === 0 && <p className="text-sm text-slate-500">No events yet.</p>}
+            {events.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border p-3"><span>{item.name}</span><div className="flex gap-2"><button onClick={() => { setEditingEvent(item.id); setEventName(item.name); }} className="rounded border px-3 py-1 text-sm">Edit</button><button onClick={() => deleteEvent(item)} className="rounded border border-rose-200 px-3 py-1 text-sm text-rose-700">Delete</button></div></div>)}
+          </div>
+        </section>
       </div>
     </main>
   );

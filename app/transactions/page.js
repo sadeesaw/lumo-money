@@ -25,6 +25,7 @@ const newEntry = (tx_date = "") => ({
   from_account: "",
   to_account: "",
   category_id: "",
+  event_id: "",
 });
 
 const money = (amount) =>
@@ -34,6 +35,7 @@ export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [banks, setBanks] = useState([]);
+  const [events, setEvents] = useState([]);
   const [entry, setEntry] = useState(newEntry());
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState("all");
@@ -49,6 +51,7 @@ export default function TransactionsPage() {
     setTransactions(result.transactions || []);
     setCategories(result.categories || []);
     setBanks(result.banks || []);
+    setEvents(result.events || []);
   }
 
   useEffect(() => {
@@ -211,6 +214,12 @@ export default function TransactionsPage() {
                       {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                     </select>
                   </Field>
+                  <Field label="Event (Optional)">
+                    <select className="input" value={entry.event_id} onChange={(e) => setEntry({ ...entry, event_id: e.target.value })}>
+                      <option value="">No event</option>
+                      {events.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </Field>
                 </>
               )}
             </div>
@@ -237,7 +246,7 @@ export default function TransactionsPage() {
 
           <div className="mt-5 space-y-4">
             {visible.map((item) => (
-              <TransactionCard key={item.id} item={item} categories={categories} banks={banks} onSave={updateTransaction} onDelete={deleteTransaction} />
+              <TransactionCard key={item.id} item={item} categories={categories} banks={banks} events={events} onSave={updateTransaction} onDelete={deleteTransaction} />
             ))}
             {visible.length === 0 && <p className="py-8 text-center text-slate-500">No matching transactions.</p>}
           </div>
@@ -251,7 +260,7 @@ function Field({ label, children }) {
   return <label className="block text-sm font-medium">{label}{children}</label>;
 }
 
-function TransactionCard({ item, categories, banks, onSave, onDelete }) {
+function TransactionCard({ item, categories, banks, events, onSave, onDelete }) {
   const [type, setType] = useState(item.type);
   const [amount, setAmount] = useState(transactionAmount(item) ?? "");
   const [date, setDate] = useState(transactionDate(item) || "");
@@ -259,6 +268,7 @@ function TransactionCard({ item, categories, banks, onSave, onDelete }) {
   const [account, setAccount] = useState(item.account || "");
   const [bankId, setBankId] = useState(item.bank_id || "");
   const [categoryId, setCategoryId] = useState(item.category_id || "");
+  const [eventId, setEventId] = useState(item.event_id || "");
   const [fromAccount, setFromAccount] = useState(item.from_account || "");
   const [toAccount, setToAccount] = useState(item.to_account || "");
   const movement = type === "Withdrawal" || type === "Transfer";
@@ -271,6 +281,7 @@ function TransactionCard({ item, categories, banks, onSave, onDelete }) {
     setAccount(item.account || "");
     setBankId(item.bank_id || "");
     setCategoryId(item.category_id || "");
+    setEventId(item.event_id || "");
     setFromAccount(item.from_account || "");
     setToAccount(item.to_account || "");
   }, [item]);
@@ -323,6 +334,12 @@ function TransactionCard({ item, categories, banks, onSave, onDelete }) {
                 {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </Field>
+            <Field label="Event (Optional)">
+              <select className="input" value={eventId} onChange={(e) => setEventId(e.target.value)}>
+                <option value="">No event</option>
+                {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
+              </select>
+            </Field>
           </>
         )}
       </div>
@@ -337,6 +354,7 @@ function TransactionCard({ item, categories, banks, onSave, onDelete }) {
             account,
             bank_id: bankId || "manual",
             category_id: categoryId || null,
+            event_id: eventId || null,
             from_account: fromAccount,
             to_account: toAccount,
           })}

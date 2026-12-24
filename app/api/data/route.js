@@ -19,13 +19,12 @@ export async function GET() {
     { auth: { persistSession: false } }
   );
 
-  const [transactionsResult, categoriesResult, banksResult] = await Promise.all([
+  const [transactionsResult, categoriesResult, banksResult, eventsResult] = await Promise.all([
     supabase
       .from("transactions")
-      .select("id, bank_id, bank_name, tx_date, tx_time, type, amount, account, from_account, to_account, merchant, category_id, raw_sms, created_at")
+      .select("id, bank_id, bank_name, event_id, tx_date, tx_time, type, amount, account, from_account, to_account, merchant, category_id, raw_sms, created_at")
       .eq("user_id", "default")
-      .order("created_at", { ascending: false })
-      .limit(100),
+      .order("created_at", { ascending: false }),
     supabase
       .from("categories")
       .select("id, name, color")
@@ -35,9 +34,14 @@ export async function GET() {
       .from("banks")
       .select("id, name, credit_account_endings, debit_card_endings")
       .eq("user_id", "default"),
+    supabase
+      .from("events")
+      .select("id, name")
+      .eq("user_id", "default")
+      .order("name"),
   ]);
 
-  if (transactionsResult.error || categoriesResult.error || banksResult.error) {
+  if (transactionsResult.error || categoriesResult.error || banksResult.error || eventsResult.error) {
     console.error("Dashboard data load failed:", transactionsResult.error || categoriesResult.error || banksResult.error);
     return Response.json(
       { ok: false, message: "Could not load dashboard data." },
@@ -70,7 +74,7 @@ export async function GET() {
   });
 
   return Response.json(
-    { ok: true, transactions, categories: categoriesResult.data, banks: banksResult.data || [] },
+    { ok: true, transactions, categories: categoriesResult.data, banks: banksResult.data || [], events: eventsResult.data || [] },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
