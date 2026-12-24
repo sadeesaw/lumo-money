@@ -85,6 +85,8 @@ export async function POST(request) {
     bank_id: recognized ? matched.bank.id : null,
     bank_name: recognized ? matched.bank.name : "Unknown",
     type: recognized ? matched.type : "Review",
+    tx_date: recognized ? matched.fields.date || null : null,
+    tx_time: recognized ? matched.fields.time || null : null,
     amount: recognized ? parsedAmount : null,
     account: recognized ? matched.fields.account || null : null,
     merchant: recognized ? matched.fields.merchant || null : null,
