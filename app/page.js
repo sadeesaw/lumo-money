@@ -27,6 +27,10 @@ export default function Home() {
     async function load() {
       try {
         const response = await fetch("/api/data", { cache: "no-store" });
+        if (response.status === 401) {
+          window.location.replace("/login");
+          return;
+        }
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || "Could not load data.");
         setTransactions(result.transactions || []);
