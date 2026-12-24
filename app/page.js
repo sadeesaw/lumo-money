@@ -22,6 +22,7 @@ export default function Home() {
   const [bank, setBank] = useState("all");
   const [chartYear, setChartYear] = useState("all");
   const [activeChartMonth, setActiveChartMonth] = useState(11);
+  const [isDraggingChart, setIsDraggingChart] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -80,7 +81,7 @@ export default function Home() {
 
   const investmentCategoryIds = new Set(categories.filter((item) => item.name.toLowerCase().includes("investment")).map((item) => item.id));
   const totalInvestments = transactions.filter((item) => item.type === "Debit" && investmentCategoryIds.has(item.category_id)).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const eventTotals = events.map((event) => ({ ...event, total: transactions.filter((item) => item.event_id === event.id && item.type === "Debit").reduce((sum, item) => sum + Number(item.amount || 0), 0) })).filter((event) => event.total > 0).sort((a, b) => b.total - a.total);
+  const eventTotals = events.map((event) => ({ ...event, total: transactions.filter((item) => item.event_id === event.id && ["Debit", "Withdrawal", "Transfer"].includes(item.type)).reduce((sum, item) => sum + Number(item.amount || 0), 0) })).filter((event) => event.total > 0).sort((a, b) => b.total - a.total);
   const maxEvent = Math.max(1, ...eventTotals.map((item) => item.total));
 
   const income = filtered
@@ -107,11 +108,21 @@ export default function Home() {
     });
     return { label, income: monthTransactions.filter((item) => item.type === "Credit").reduce((sum, item) => sum + Number(item.amount || 0), 0), expenses: monthTransactions.filter((item) => item.type === "Debit").reduce((sum, item) => sum + Number(item.amount || 0), 0) };
   });
-  const flowMax = Math.max(1, ...monthlyFlow.flatMap((item) => [item.income, item.expenses]));
+  const incomeMax = Math.max(1, ...monthlyFlow.map((item) => item.income));
+  const expenseMax = Math.max(1, ...monthlyFlow.map((item) => item.expenses));
   const chartX = (index) => 24 + index * 30;
-  const chartY = (amount) => 148 - amount / flowMax * 118;
-  const incomePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + chartY(item.income)).join(" ");
-  const expensePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + chartY(item.expenses)).join(" ");
+  const incomeY = (amount) => 78 - amount / incomeMax * 48;
+  const expenseY = (amount) => 148 - amount / expenseMax * 48;
+  const incomePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + incomeY(item.income)).join(" ");
+  const expensePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + expenseY(item.expenses)).join(" ");
+  const chartMonthAtPointer = (event, svg) => {
+    const point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const chartXPosition = point.matrixTransform(svg.getScreenCTM().inverse()).x;
+    const index = Math.round((chartXPosition - 24) / 30);
+    setActiveChartMonth(Math.max(0, Math.min(11, index)));
+  };
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 md:px-8">
@@ -220,11 +231,13 @@ export default function Home() {
                   <select aria-label="Chart year" value={chartYear} onChange={(event) => setChartYear(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="all">All years</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3"><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Income</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].income)}</p></div><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Expenses</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].expenses)}</p></div></div>
-                <svg viewBox="0 0 390 190" role="img" aria-label="Monthly income and expenses line chart. Touch or move over a month to see its totals." className="mt-3 h-44 w-full touch-pan-y" onPointerMove={(event) => { const rect = event.currentTarget.getBoundingClientRect(); const index = Math.round(((event.clientX - rect.left) / rect.width * 390 - 24) / 30); setActiveChartMonth(Math.max(0, Math.min(11, index))); }}>
-                  {[30, 89, 148].map((y) => <line key={y} x1="24" x2="354" y1={y} y2={y} stroke="#e8edf3" strokeDasharray="3 4" />)}
-                  <line x1={chartX(activeChartMonth)} x2={chartX(activeChartMonth)} y1="18" y2="154" stroke="#64748b" strokeDasharray="4 4" />
+                <svg viewBox="0 0 390 190" role="img" aria-label="Monthly income and expenses in separate panels. Drag the dotted month marker to inspect a month." className="mt-3 h-44 w-full touch-none select-none" onPointerMove={(event) => { if (isDraggingChart) chartMonthAtPointer(event, event.currentTarget); }} onPointerUp={() => setIsDraggingChart(false)} onPointerCancel={() => setIsDraggingChart(false)}>
+                  <line x1="24" x2="354" y1="89" y2="89" stroke="#cbd5e1" />
+                  <line x1="24" x2="354" y1="30" y2="30" stroke="#e8edf3" strokeDasharray="3 4" /><line x1="24" x2="354" y1="148" y2="148" stroke="#e8edf3" strokeDasharray="3 4" />
                   <path d={incomePath} fill="none" stroke="#1d3557" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><path d={expensePath} fill="none" stroke="#f2b544" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx={chartX(activeChartMonth)} cy={chartY(monthlyFlow[activeChartMonth].income)} r="5" fill="#1d3557" /><circle cx={chartX(activeChartMonth)} cy={chartY(monthlyFlow[activeChartMonth].expenses)} r="5" fill="#f2b544" />
+                  <line x1={chartX(activeChartMonth)} x2={chartX(activeChartMonth)} y1="18" y2="154" stroke="#64748b" strokeDasharray="4 4" pointerEvents="none" />
+                  <rect x={chartX(activeChartMonth) - 9} y="13" width="18" height="146" fill="transparent" className="cursor-ew-resize" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setIsDraggingChart(true); chartMonthAtPointer(event, event.currentTarget.ownerSVGElement); }} />
+                  <circle cx={chartX(activeChartMonth)} cy={incomeY(monthlyFlow[activeChartMonth].income)} r="5" fill="#1d3557" /><circle cx={chartX(activeChartMonth)} cy={expenseY(monthlyFlow[activeChartMonth].expenses)} r="5" fill="#f2b544" />
                   {monthLabels.map((label, index) => <text key={label} x={chartX(index)} y="179" textAnchor="middle" fontSize="10" fill="#64748b">{label}</text>)}
                 </svg>
                 <div className="mt-1 flex justify-center gap-5 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#1d3557]" />Income</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#f2b544]" />Expenses</span></div>

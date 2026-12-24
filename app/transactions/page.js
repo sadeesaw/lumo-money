@@ -195,6 +195,12 @@ export default function TransactionsPage() {
                   <Field label="Description">
                     <input className="input" placeholder="ATM withdrawal" value={entry.merchant} onChange={(e) => setEntry({ ...entry, merchant: e.target.value })} />
                   </Field>
+                  <Field label="Event (Optional)">
+                    <select className="input" value={entry.event_id} onChange={(e) => setEntry({ ...entry, event_id: e.target.value })}>
+                      <option value="">No event</option>
+                      {events.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </Field>
                 </>
               ) : (
                 <>
@@ -318,6 +324,12 @@ function TransactionCard({ item, categories, banks, events, onSave, onDelete }) 
           <>
             <Field label="From account"><input className="input" value={fromAccount} onChange={(e) => setFromAccount(e.target.value)} /></Field>
             <Field label="To account"><input className="input" value={toAccount} onChange={(e) => setToAccount(e.target.value)} /></Field>
+            <Field label="Event (Optional)">
+              <select className="input" value={eventId} onChange={(e) => setEventId(e.target.value)}>
+                <option value="">No event</option>
+                {events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}
+              </select>
+            </Field>
           </>
         ) : (
           <>
