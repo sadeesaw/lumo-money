@@ -14,12 +14,16 @@ const money = (value) =>
 export default function Home() {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [month, setMonth] = useState("all");
+  const [bankProfiles, setBankProfiles] = useState([]);
+  const [today, setToday] = useState("2026-12-24");
+  const [year, setYear] = useState("all");
+  const [month, setMonth] = useState("12months");
   const [bank, setBank] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    setToday(new Date().toISOString().slice(0, 10));
     async function load() {
       try {
         const response = await fetch("/api/data", { cache: "no-store" });
@@ -27,6 +31,7 @@ export default function Home() {
         if (!response.ok) throw new Error(result.message || "Could not load data.");
         setTransactions(result.transactions || []);
         setCategories(result.categories || []);
+        setBankProfiles(result.banks || []);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -41,15 +46,29 @@ export default function Home() {
     [categories]
   );
 
-  const months = [...new Set(
-    transactions.map(transactionDate).filter(Boolean).map((date) => date.slice(0, 7))
-  )].sort().reverse();
-  const banks = [...new Set(transactions.map((item) => item.bank_name))].sort();
+  const yearsInData = transactions.map(transactionDate).filter(Boolean).map((date) => Number(date.slice(0, 4))).filter((item) => item >= 2026);
+  const maxYear = Math.max(2026, Number(today.slice(0, 4)), ...yearsInData);
+  const years = Array.from({ length: maxYear - 2026 + 1 }, (_, index) => String(2026 + index));
+  const banks = [...new Set([
+    ...bankProfiles.map((item) => item.name),
+    ...transactions.map((item) => item.bank_name).filter(Boolean),
+  ])].sort();
+  const [todayYear, todayMonth] = today.split("-").map(Number);
+  const currentMonth = today.slice(0, 7);
+  const rollingStartDate = new Date(todayYear, todayMonth - 12, 1);
+  const rollingStart = `${rollingStartDate.getFullYear()}-${String(rollingStartDate.getMonth() + 1).padStart(2, "0")}`;
 
-  const filtered = transactions.filter((item) =>
-    (month === "all" || transactionDate(item)?.startsWith(month)) &&
-    (bank === "all" || item.bank_name === bank)
-  );
+  const filtered = transactions.filter((item) => {
+    const date = transactionDate(item);
+    if (!date) return false;
+    const transactionYear = date.slice(0, 4);
+    const transactionMonth = date.slice(5, 7);
+    const matchesYear = year === "all" || transactionYear === year;
+    const matchesMonth = month === "12months"
+      ? date.slice(0, 7) >= rollingStart && date.slice(0, 7) <= currentMonth
+      : month === "all" || transactionMonth === month;
+    return matchesYear && matchesMonth && (bank === "all" || item.bank_name === bank);
+  });
 
   const income = filtered
     .filter((item) => item.type === "Credit")
@@ -76,12 +95,21 @@ export default function Home() {
             <h1 className="mt-1 text-3xl font-bold">Dashboard</h1>
             <p className="mt-1 text-sm text-slate-500">Your money, updated from bank messages.</p>
           </div>
-          <div className="flex w-full gap-2 sm:w-auto">
-            <select value={month} onChange={(e) => setMonth(e.target.value)} className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:flex-none">
-              <option value="all">All months</option>
-              {months.map((item) => <option key={item} value={item}>{item}</option>)}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <select aria-label="Filter by year" value={year} onChange={(e) => setYear(e.target.value)} className="min-h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-32">
+              <option value="all">All years</option>
+              {years.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
-            <select value={bank} onChange={(e) => setBank(e.target.value)} className="min-h-11 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:flex-none">
+            <select aria-label="Filter by month" value={month} onChange={(e) => setMonth(e.target.value)} className="min-h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:w-44">
+              <option value="12months">Last 12 months</option>
+              <option value="all">All months</option>
+              {Array.from({ length: 12 }, (_, index) => {
+                const value = String(index + 1).padStart(2, "0");
+                const label = new Date(2026, index, 1).toLocaleString("en", { month: "long" });
+                return <option key={value} value={value}>{label}</option>;
+              })}
+            </select>
+            <select aria-label="Filter by bank" value={bank} onChange={(e) => setBank(e.target.value)} className="col-span-2 min-h-11 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm sm:col-span-1 sm:w-44">
               <option value="all">All banks</option>
               {banks.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
@@ -105,21 +133,21 @@ export default function Home() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h2 className="font-semibold">Recent Transactions</h2>
-                    <p className="mt-1 text-sm text-slate-500">{filtered.length} transactions</p>
+                    <p className="mt-1 text-sm text-slate-500">{filtered.length} {filtered.length === 1 ? "transaction" : "transactions"}</p>
                   </div>
                   <a href="/transactions" className="rounded-xl px-3 py-2 text-sm font-semibold text-emerald-700">View all</a>
                 </div>
 
                 <div className="mt-4 space-y-2">
                   {filtered.slice(0, 6).map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3">
+                    <div key={item.id} className="flex min-w-0 flex-col gap-1 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{transactionDescription(item)}</p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="break-words text-sm font-semibold leading-snug">{transactionDescription(item)}</p>
+                        <p className="mt-1 break-words text-xs text-slate-500">
                           {transactionDate(item) || "Date not in SMS"} · {item.bank_name} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
+                      <span className="self-end whitespace-nowrap text-sm font-semibold sm:self-auto">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
                     </div>
                   ))}
                   {filtered.length === 0 && <p className="py-6 text-sm text-slate-500">No transactions yet.</p>}
