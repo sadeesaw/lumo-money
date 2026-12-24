@@ -202,8 +202,8 @@ export default function Home() {
               </div>
 
               <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-3">
-                <h2 className="font-semibold">Event Spending</h2>
-                <p className="mt-1 text-sm text-slate-500">All-time spending across months</p>
+                <h2 className="font-semibold">Collective Spending</h2>
+                <p className="mt-1 text-sm text-slate-500">Spending on events, trips, and occasions</p>
                 <div className="mt-5 space-y-4">
                   {eventTotals.length === 0 ? <p className="text-sm text-slate-500">Create an event and assign transactions to see spending here.</p> : eventTotals.map((event) => (
                     <div key={event.id}>
