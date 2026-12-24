@@ -41,7 +41,7 @@ export async function GET() {
       .order("name"),
   ]);
 
-  if (transactionsResult.error || categoriesResult.error || banksResult.error || eventsResult.error) {
+  if (transactionsResult.error || categoriesResult.error || banksResult.error) {
     console.error("Dashboard data load failed:", transactionsResult.error || categoriesResult.error || banksResult.error);
     return Response.json(
       { ok: false, message: "Could not load dashboard data." },
@@ -49,6 +49,8 @@ export async function GET() {
     );
   }
 
+  if (eventsResult.error) console.error("Events could not be loaded:", eventsResult.error);
+  const events = eventsResult.error ? [] : eventsResult.data || [];
   const banks = banksResult.data || [];
   const transactions = (transactionsResult.data || []).map((transaction) => {
     if (transaction.bank_name !== "Unknown" && transaction.bank_id) return transaction;
@@ -74,7 +76,7 @@ export async function GET() {
   });
 
   return Response.json(
-    { ok: true, transactions, categories: categoriesResult.data, banks: banksResult.data || [], events: eventsResult.data || [] },
+    { ok: true, transactions, categories: categoriesResult.data, banks: banksResult.data || [], events },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
