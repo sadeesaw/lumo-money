@@ -140,14 +140,14 @@ export default function Home() {
 
                 <div className="mt-4 space-y-2">
                   {filtered.slice(0, 6).map((item) => (
-                    <div key={item.id} className="flex min-w-0 flex-col gap-1 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <div key={item.id} className="flex min-w-0 flex-row flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-xl border border-slate-100 p-3">
                       <div className="min-w-0">
                         <p className="break-words text-sm font-semibold leading-snug">{transactionDescription(item)}</p>
                         <p className="mt-1 break-words text-xs text-slate-500">
                           {transactionDate(item) || "Date not in SMS"} · {item.bank_name} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}
                         </p>
                       </div>
-                      <span className="self-end whitespace-nowrap text-sm font-semibold sm:self-auto">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
+                      <span className="whitespace-nowrap text-sm font-semibold">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
                     </div>
                   ))}
                   {filtered.length === 0 && <p className="py-6 text-sm text-slate-500">No transactions yet.</p>}
