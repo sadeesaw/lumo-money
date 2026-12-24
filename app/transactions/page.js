@@ -1,0 +1,324 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+const localToday = () => {
+  const date = new Date();
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 10);
+};
+
+const newEntry = (tx_date = "") => ({
+  type: "Debit",
+  amount: "",
+  merchant: "",
+  tx_date,
+  account: "",
+  from_account: "",
+  to_account: "",
+  category_id: "",
+});
+
+const money = (amount) =>
+  amount == null ? "Review" : `LKR ${Number(amount).toLocaleString("en-LK")}`;
+
+export default function TransactionsPage() {
+  const [transactions, setTransactions] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [entry, setEntry] = useState(newEntry());
+  const [showForm, setShowForm] = useState(false);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function loadData() {
+    const response = await fetch("/api/data", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || "Could not load transactions.");
+    setTransactions(result.transactions || []);
+    setCategories(result.categories || []);
+  }
+
+  useEffect(() => {
+    loadData().catch((err) => setError(err.message));
+  }, []);
+
+  const movement = entry.type === "Withdrawal" || entry.type === "Transfer";
+  const reviewCount = transactions.filter((item) => item.type === "Review").length;
+
+  const visible = transactions.filter((item) => {
+    if (filter === "review" && item.type !== "Review") return false;
+    if (!search.trim()) return true;
+    const query = search.toLowerCase();
+    return [item.merchant, item.raw_sms, item.bank_name, item.account, item.from_account, item.to_account]
+      .some((value) => String(value || "").toLowerCase().includes(query));
+  });
+
+  async function addEntry(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    const payload = {
+      ...entry,
+      amount: Number(entry.amount),
+      bank_name: entry.type === "Withdrawal" ? entry.from_account : "Manual",
+    };
+
+    if (!movement) {
+      payload.from_account = "";
+      payload.to_account = "";
+    } else {
+      payload.account = "";
+      payload.category_id = "";
+    }
+
+    try {
+      const response = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not save transaction.");
+
+      setEntry(newEntry(localToday()));
+      setShowForm(false);
+      setMessage("Manual Transaction saved.");
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function updateTransaction(item, changes) {
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/transactions", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, ...changes }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || "Could not update transaction.");
+
+      setMessage("Transaction updated.");
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function deleteTransaction(item) {
+    if (!window.confirm("Delete this transaction?")) return;
+
+    const response = await fetch("/api/transactions", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id }),
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      setError(result.message || "Could not delete transaction.");
+      return;
+    }
+
+    setMessage("Transaction deleted.");
+    await loadData();
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50 px-5 py-8 text-slate-900 md:px-8">
+      <div className="mx-auto max-w-7xl">
+        <a href="/" className="text-sm font-medium text-emerald-700">← Dashboard</a>
+
+        <header className="my-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-emerald-700">LUMO MONEY</p>
+            <h1 className="mt-1 text-3xl font-bold">Transactions & Review</h1>
+            <p className="mt-1 text-sm text-slate-500">Record cash spending and review bank messages.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowForm(!showForm)}
+            className="rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white"
+          >
+            {showForm ? "Close form" : "+ Add manual entry"}
+          </button>
+        </header>
+
+        {showForm && (
+          <form onSubmit={addEntry} className="mb-6 space-y-4 rounded-2xl bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-semibold">Manual Transaction</h2>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Type">
+                <select className="input" value={entry.type} onChange={(e) => setEntry({ ...entry, type: e.target.value })}>
+                  <option>Debit</option><option>Credit</option><option>Withdrawal</option><option>Transfer</option>
+                </select>
+              </Field>
+              <Field label="Amount (LKR)">
+                <input className="input" required type="number" min="0.01" step="0.01" value={entry.amount} onChange={(e) => setEntry({ ...entry, amount: e.target.value })} />
+              </Field>
+              <Field label="Date">
+                <input className="input" required type="date" value={entry.tx_date} onChange={(e) => setEntry({ ...entry, tx_date: e.target.value })} />
+              </Field>
+
+              {movement ? (
+                <>
+                  <Field label="From account">
+                    <input className="input" required placeholder="Commercial Bank" value={entry.from_account} onChange={(e) => setEntry({ ...entry, from_account: e.target.value })} />
+                  </Field>
+                  <Field label="To account">
+                    <input className="input" required placeholder="Cash" value={entry.to_account} onChange={(e) => setEntry({ ...entry, to_account: e.target.value })} />
+                  </Field>
+                  <Field label="Description">
+                    <input className="input" placeholder="ATM withdrawal" value={entry.merchant} onChange={(e) => setEntry({ ...entry, merchant: e.target.value })} />
+                  </Field>
+                </>
+              ) : (
+                <>
+                  <Field label="Account">
+                    <input className="input" placeholder="Cash or card" value={entry.account} onChange={(e) => setEntry({ ...entry, account: e.target.value })} />
+                  </Field>
+                  <Field label="Merchant / description">
+                    <input className="input" placeholder="Bottle shop" value={entry.merchant} onChange={(e) => setEntry({ ...entry, merchant: e.target.value })} />
+                  </Field>
+                  <Field label="Category">
+                    <select className="input" value={entry.category_id} onChange={(e) => setEntry({ ...entry, category_id: e.target.value })}>
+                      <option value="">Uncategorized</option>
+                      {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </Field>
+                </>
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              Withdrawals and transfers move money between accounts; they are not counted as income or spending.
+            </p>
+            <button disabled={busy} className="rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white disabled:opacity-60">
+              {busy ? "Saving..." : "Save transaction"}
+            </button>
+          </form>
+        )}
+
+        {error && <p className="mb-3 text-sm text-rose-600">{error}</p>}
+        {message && <p className="mb-3 text-sm text-emerald-700">{message}</p>}
+
+        <section className="rounded-2xl bg-white p-5 shadow-sm">
+          <div className="flex flex-wrap justify-between gap-3">
+            <div className="flex gap-2">
+              <button onClick={() => setFilter("all")} className="rounded-lg border px-4 py-2">All ({transactions.length})</button>
+              <button onClick={() => setFilter("review")} className="rounded-lg border px-4 py-2">Review ({reviewCount})</button>
+            </div>
+            <input className="rounded-lg border px-3 py-2" placeholder="Search transactions" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+
+          <div className="mt-5 space-y-4">
+            {visible.map((item) => (
+              <TransactionCard key={item.id} item={item} categories={categories} onSave={updateTransaction} onDelete={deleteTransaction} />
+            ))}
+            {visible.length === 0 && <p className="py-8 text-center text-slate-500">No matching transactions.</p>}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Field({ label, children }) {
+  return <label className="block text-sm font-medium">{label}{children}</label>;
+}
+
+function TransactionCard({ item, categories, onSave, onDelete }) {
+  const [type, setType] = useState(item.type);
+  const [amount, setAmount] = useState(item.amount ?? "");
+  const [date, setDate] = useState(item.tx_date || "");
+  const [merchant, setMerchant] = useState(item.merchant || "");
+  const [account, setAccount] = useState(item.account || "");
+  const [categoryId, setCategoryId] = useState(item.category_id || "");
+  const [fromAccount, setFromAccount] = useState(item.from_account || "");
+  const [toAccount, setToAccount] = useState(item.to_account || "");
+  const movement = type === "Withdrawal" || type === "Transfer";
+
+  useEffect(() => {
+    setType(item.type);
+    setAmount(item.amount ?? "");
+    setDate(item.tx_date || "");
+    setMerchant(item.merchant || "");
+    setAccount(item.account || "");
+    setCategoryId(item.category_id || "");
+    setFromAccount(item.from_account || "");
+    setToAccount(item.to_account || "");
+  }, [item]);
+
+  return (
+    <article className="rounded-xl border border-slate-200 p-4">
+      <p className="font-semibold">{item.merchant || "Unknown merchant"} · {item.bank_name}</p>
+      <p className="mt-1 break-words text-sm text-slate-600">{item.raw_sms}</p>
+      <p className="mt-2 text-sm font-semibold">{item.type} · {money(item.amount)}</p>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Type">
+          <select className="input" value={type} onChange={(e) => setType(e.target.value)}>
+            <option>Review</option><option>Credit</option><option>Debit</option><option>Withdrawal</option><option>Transfer</option>
+          </select>
+        </Field>
+        <Field label="Amount (LKR)">
+          <input className="input" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </Field>
+        <Field label="Date">
+          <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Merchant / description">
+          <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+        </Field>
+
+        {movement ? (
+          <>
+            <Field label="From account"><input className="input" value={fromAccount} onChange={(e) => setFromAccount(e.target.value)} /></Field>
+            <Field label="To account"><input className="input" value={toAccount} onChange={(e) => setToAccount(e.target.value)} /></Field>
+          </>
+        ) : (
+          <>
+            <Field label="Account"><input className="input" value={account} onChange={(e) => setAccount(e.target.value)} /></Field>
+            <Field label="Category">
+              <select className="input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                <option value="">Uncategorized</option>
+                {categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </Field>
+          </>
+        )}
+      </div>
+
+      <div className="mt-4 flex justify-end gap-2">
+        <button
+          onClick={() => onSave(item, {
+            type,
+            amount: amount === "" ? null : Number(amount),
+            tx_date: date || null,
+            merchant,
+            account,
+            category_id: categoryId || null,
+            from_account: fromAccount,
+            to_account: toAccount,
+          })}
+          className="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white"
+        >
+          Save changes
+        </button>
+        <button onClick={() => onDelete(item)} className="rounded-lg border border-rose-200 px-4 py-2 text-rose-700">
+          Delete
+        </button>
+      </div>
+    </article>
+  );
+}
