@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { matchTemplate } from "../../../lib/template-matcher";
 import {
   extractSmsAccountEnding,
+  extractSmsAccountReference,
   extractSmsAmount,
   extractSmsDate,
   extractSmsMerchant,
@@ -83,24 +84,41 @@ export async function POST(request) {
   }
 
   const parsedAmount = extractSmsAmount(message, matched?.fields.amount);
-  const recognized = Boolean(matched && Number.isFinite(parsedAmount) && parsedAmount > 0);
   const txDate = normalizeSmsDate(matched?.fields.date) || extractSmsDate(message);
   const txTime = normalizeSmsTime(matched?.fields.time) || extractSmsTime(message);
-  const account = normalizeAccountEnding(matched?.fields.account) || extractSmsAccountEnding(message);
+  const accountReference = extractSmsAccountReference(message);
+  const account = normalizeAccountEnding(matched?.fields.account) || accountReference?.ending || extractSmsAccountEnding(message);
+  const endingKind = accountReference?.kind || (matched?.type === "Credit" ? "account" : matched?.type === "Debit" ? "card" : null);
+  const endingMatches = endingKind && account
+    ? (banks || []).filter((bank) => {
+        const endings = endingKind === "account" ? bank.credit_account_endings : bank.debit_card_endings;
+        return Array.isArray(endings) && endings.includes(account);
+      })
+    : [];
+  const endingBank = endingMatches.length === 1 ? endingMatches[0] : null;
+  const senderMatchedBank = Boolean(sender && matched?.bank?.sender_id?.toLowerCase() === sender.toLowerCase());
+  const bank = endingBank || (endingMatches.length > 1 && !senderMatchedBank ? null : matched?.bank) || null;
+  const transactionType = endingBank
+    ? endingKind === "account" ? "Credit" : "Debit"
+    : matched?.type || null;
+  const recognized = Boolean(bank && transactionType && Number.isFinite(parsedAmount) && parsedAmount > 0);
   const merchant = matched?.fields.merchant?.trim() || extractSmsMerchant(message);
+  const categoryId = transactionType === "Credit"
+    ? bank?.credit_default_category_id
+    : bank?.debit_default_category_id;
   const fingerprint = createHash("sha256").update(message).digest("hex");
 
   const transaction = {
     user_id: "default",
-    bank_id: recognized ? matched.bank.id : null,
-    bank_name: recognized ? matched.bank.name : "Unknown",
-    type: recognized ? matched.type : "Review",
+    bank_id: bank?.id || null,
+    bank_name: bank?.name || "Unknown",
+    type: recognized ? transactionType : "Review",
     tx_date: txDate,
     tx_time: txTime,
     amount: parsedAmount,
     account: account || null,
     merchant: merchant || null,
-    category_id: recognized ? matched.categoryId || null : null,
+    category_id: recognized ? categoryId || null : null,
     raw_sms: message,
     message_fingerprint: fingerprint,
   };

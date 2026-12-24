@@ -9,8 +9,10 @@ const emptyForm = {
   sender_id: "",
   credit_template: "",
   credit_default_category_id: "",
+  credit_account_endings: "",
   debit_template: "",
   debit_default_category_id: "",
+  debit_card_endings: "",
 };
 
 export default function BanksPage() {
@@ -89,8 +91,10 @@ export default function BanksPage() {
       sender_id: bank.sender_id || "",
       credit_template: bank.credit_template || "",
       credit_default_category_id: bank.credit_default_category_id || "",
+      credit_account_endings: (bank.credit_account_endings || []).join(", "),
       debit_template: bank.debit_template || "",
       debit_default_category_id: bank.debit_default_category_id || "",
+      debit_card_endings: (bank.debit_card_endings || []).join(", "),
     });
     setCreditSample("");
     setDebitSample("");
@@ -189,6 +193,8 @@ export default function BanksPage() {
             setSample={setCreditSample}
             templateName="credit_template"
             categoryName="credit_default_category_id"
+            endingName="credit_account_endings"
+            endingLabel="Account endings (last 4 digits)"
             form={form}
             categories={categories}
             onChange={updateField}
@@ -202,6 +208,8 @@ export default function BanksPage() {
             setSample={setDebitSample}
             templateName="debit_template"
             categoryName="debit_default_category_id"
+            endingName="debit_card_endings"
+            endingLabel="Card endings (last 4 digits)"
             form={form}
             categories={categories}
             onChange={updateField}
@@ -261,6 +269,8 @@ export default function BanksPage() {
                   <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
                     <p><strong>Credit:</strong> {bank.credit_template || "Not set"}</p>
                     <p><strong>Debit:</strong> {bank.debit_template || "Not set"}</p>
+                    <p><strong>Credit account endings:</strong> {(bank.credit_account_endings || []).join(", ") || "Not set"}</p>
+                    <p><strong>Debit card endings:</strong> {(bank.debit_card_endings || []).join(", ") || "Not set"}</p>
                   </div>
                 </article>
               ))}
@@ -281,10 +291,23 @@ function Field({ label, ...props }) {
   );
 }
 
-function TemplateSection({ type, sample, setSample, templateName, categoryName, form, categories, onChange, onGenerate, onTest }) {
+function TemplateSection({ type, sample, setSample, templateName, categoryName, endingName, endingLabel, form, categories, onChange, onGenerate, onTest }) {
   return (
     <section className="rounded-xl border border-slate-200 p-4">
       <h3 className="font-semibold">{type} SMS</h3>
+      <label className="mt-3 block text-sm font-medium">
+        {endingLabel}
+        <input
+          name={endingName}
+          value={form[endingName]}
+          onChange={onChange}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="e.g. 1234, 5678"
+          className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2"
+        />
+        <span className="mt-1 block text-xs font-normal text-slate-500">Enter one or more 4-digit endings, separated by commas. Do not enter the full number.</span>
+      </label>
       <textarea
         value={sample}
         onChange={(event) => setSample(event.target.value)}

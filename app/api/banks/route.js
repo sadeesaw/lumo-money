@@ -16,6 +16,20 @@ function getDatabaseClient() {
   );
 }
 
+function parseEndings(value) {
+  const entries = Array.isArray(value)
+    ? value.map((item) => String(item).trim()).filter(Boolean)
+    : typeof value === "string"
+      ? value.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean)
+      : [];
+  return [...new Set(entries)];
+}
+
+function validEndings(fields) {
+  return [fields.credit_account_endings, fields.debit_card_endings]
+    .every((list) => list.every((ending) => /^\d{4}$/.test(ending)));
+}
+
 function readBankFields(body) {
   return {
     name: typeof body.name === "string" ? body.name.trim() : "",
@@ -26,11 +40,13 @@ function readBankFields(body) {
         ? body.credit_template.trim() || null
         : null,
     credit_default_category_id: body.credit_default_category_id || null,
+    credit_account_endings: parseEndings(body.credit_account_endings),
     debit_template:
       typeof body.debit_template === "string"
         ? body.debit_template.trim() || null
         : null,
     debit_default_category_id: body.debit_default_category_id || null,
+    debit_card_endings: parseEndings(body.debit_card_endings),
   };
 }
 
@@ -38,6 +54,23 @@ function isValidBank(fields) {
   return Boolean(
     fields.name && (fields.credit_template || fields.debit_template)
   );
+}
+
+async function findEndingConflict(supabase, bankId, fields) {
+  const { data, error } = await supabase
+    .from("banks")
+    .select("id, name, credit_account_endings, debit_card_endings")
+    .eq("user_id", "default");
+  if (error) return { error };
+
+  const accountEndings = new Set(fields.credit_account_endings);
+  const cardEndings = new Set(fields.debit_card_endings);
+  const conflict = (data || []).find((bank) => {
+    if (bank.id === bankId) return false;
+    return (bank.credit_account_endings || []).some((ending) => accountEndings.has(ending))
+      || (bank.debit_card_endings || []).some((ending) => cardEndings.has(ending));
+  });
+  return { conflict };
 }
 
 async function readJson(request) {
@@ -62,7 +95,7 @@ export async function GET() {
     supabase
       .from("banks")
       .select(
-        "id, name, sender_id, credit_template, credit_default_category_id, debit_template, debit_default_category_id"
+        "id, name, sender_id, credit_template, credit_default_category_id, credit_account_endings, debit_template, debit_default_category_id, debit_card_endings"
       )
       .eq("user_id", "default")
       .order("name"),
@@ -105,6 +138,9 @@ export async function POST(request) {
   }
 
   const fields = readBankFields(body);
+  if (!validEndings(fields)) {
+    return Response.json({ ok: false, message: "Enter account and card endings as 4 digits, separated by commas." }, { status: 400 });
+  }
   if (!isValidBank(fields)) {
     return Response.json(
       { ok: false, message: "Enter a bank name and at least one template." },
@@ -112,11 +148,16 @@ export async function POST(request) {
     );
   }
 
-  const { data, error } = await getDatabaseClient()
+  const supabase = getDatabaseClient();
+  const { conflict, error: conflictError } = await findEndingConflict(supabase, null, fields);
+  if (conflictError) return Response.json({ ok: false, message: "Could not check account endings." }, { status: 500 });
+  if (conflict) return Response.json({ ok: false, message: "Ending already belongs to " + conflict.name + ". Each ending must identify one bank." }, { status: 409 });
+
+  const { data, error } = await supabase
     .from("banks")
     .insert({ ...fields, user_id: "default" })
     .select(
-      "id, name, sender_id, credit_template, credit_default_category_id, debit_template, debit_default_category_id"
+      "id, name, sender_id, credit_template, credit_default_category_id, credit_account_endings, debit_template, debit_default_category_id, debit_card_endings"
     )
     .single();
 
@@ -155,6 +196,9 @@ export async function PATCH(request) {
   }
 
   const fields = readBankFields(body);
+  if (!validEndings(fields)) {
+    return Response.json({ ok: false, message: "Enter account and card endings as 4 digits, separated by commas." }, { status: 400 });
+  }
   if (!body.id || !isValidBank(fields)) {
     return Response.json(
       {
@@ -165,13 +209,18 @@ export async function PATCH(request) {
     );
   }
 
-  const { data, error } = await getDatabaseClient()
+  const supabase = getDatabaseClient();
+  const { conflict, error: conflictError } = await findEndingConflict(supabase, body.id, fields);
+  if (conflictError) return Response.json({ ok: false, message: "Could not check account endings." }, { status: 500 });
+  if (conflict) return Response.json({ ok: false, message: "Ending already belongs to " + conflict.name + ". Each ending must identify one bank." }, { status: 409 });
+
+  const { data, error } = await supabase
     .from("banks")
     .update(fields)
     .eq("id", body.id)
     .eq("user_id", "default")
     .select(
-      "id, name, sender_id, credit_template, credit_default_category_id, debit_template, debit_default_category_id"
+      "id, name, sender_id, credit_template, credit_default_category_id, credit_account_endings, debit_template, debit_default_category_id, debit_card_endings"
     )
     .maybeSingle();
 
