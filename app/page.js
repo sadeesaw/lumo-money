@@ -170,7 +170,7 @@ export default function Home() {
                         <span>{name}</span><span>{money(amount)}</span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100">
-                        <div className="h-2 rounded-full bg-emerald-700" style={{ width: `${Math.max(5, amount / maxCategory * 100)}%` }} />
+                        <div className="h-2 rounded-full" style={{ width: `${Math.max(5, amount / maxCategory * 100)}%`, backgroundColor: categories.find((category) => category.name === name)?.color || "#1d3557" }} />
                       </div>
                     </div>
                   ))}
