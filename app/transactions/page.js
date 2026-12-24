@@ -202,7 +202,7 @@ export default function TransactionsPage() {
                       {banks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}
                     </select>
                   </Field>
-                  <Field label="Merchant / description">
+                  <Field label="Merchant / Description">
                     <input className="input" placeholder="Bottle shop" value={entry.merchant} onChange={(e) => setEntry({ ...entry, merchant: e.target.value })} />
                   </Field>
                   <Field label="Category">
@@ -299,7 +299,7 @@ function TransactionCard({ item, categories, banks, onSave, onDelete }) {
         <Field label="Date">
           <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field label="Merchant / description">
+        <Field label="Merchant / Description">
           <input className="input" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
         </Field>
 
