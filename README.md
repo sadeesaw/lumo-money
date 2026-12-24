@@ -1,19 +1,3 @@
-# Lumo Money
-
-<p align="center">
-  <img src="public/lumo-money-logo.png" alt="Lumo Money logo" width="360" />
-</p>
-
-<p align="center"><strong>Simplified Finances</strong></p>
-
-<p align="center">
-  Mobile-first personal finance tracking from bank SMS alerts, without open-banking APIs.
-</p>
-
-<p align="center">
-  <a href="https://lumo-money.vercel.app">Live App</a>
-</p>
-
 ## Overview
 
 Lumo Money is a personal finance tracker built for the practical reality of banking in Sri Lanka, where open-banking APIs are not commonly available to individual users. It turns compatible bank SMS alerts into transactions through an iPhone Shortcut and a configurable, no-regex template matcher.
