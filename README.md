@@ -49,7 +49,7 @@ Match against saved credit and debit templates
 2. The automation sends the message content to `POST /api/sms` over HTTPS. It includes an `Authorization` header using the private `SMS_WEBHOOK_SECRET` and a JSON body containing the message.
 3. The webhook checks the secret, loads the user's configured bank profiles, then compares the SMS against each profile's credit and debit templates.
 4. For a match, the webhook stores the detected bank, transaction type, amount, account, merchant, configured default category, and any date or time fields included in the template.
-5. For an unrecognized message, the webhook stores the original SMS as a `Review` transaction. Duplicate messages are ignored using a message fingerprint.
+5. For an unrecognized message, the webhook keeps the original SMS in a `Review` transaction and extracts basic amount, merchant, date, time, and card-ending details when those values can be recognized. The UI shows a concise summary and keeps the full SMS collapsed for reference. Card endings are stored as the last four digits only. Duplicate messages are ignored using a message fingerprint.
 
 The webhook accepts this request shape:
 
@@ -138,7 +138,7 @@ It returns connection status and a category count; it does not return credential
 
 ## Current Scope And Next Steps
 
-This is an early, single-user version. It does not yet provide multi-user data isolation, a shared bank-template library, Google sign-in, or Android SMS automation. The iPhone must be powered on and connected when a matching message arrives. SMS formats vary by bank and may change, so templates should be tested against real examples before relying on automatic categorization.
+This is an early, single-user version. It does not yet provide multi-user data isolation, a shared bank-template library, Google sign-in, or Android SMS automation. The iPhone must be powered on and connected when a matching message arrives. SMS formats vary by bank and may change, so templates should be tested against real examples before relying on automatic categorization. Card suffixes can be captured, but named card aliases are not configurable yet. If a date is absent from an SMS, it must be entered manually.
 
 ## Privacy And Security Notes
 

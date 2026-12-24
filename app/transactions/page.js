@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  hasOriginalBankSms,
+  transactionAccountLabel,
+  transactionAmount,
+  transactionDate,
+  transactionDescription,
+} from "../../lib/transaction-display";
 
 const localToday = () => {
   const date = new Date();
@@ -20,7 +27,7 @@ const newEntry = (tx_date = "") => ({
 });
 
 const money = (amount) =>
-  amount == null ? "Review" : `LKR ${Number(amount).toLocaleString("en-LK")}`;
+  amount == null ? "Amount unknown" : `LKR ${Number(amount).toLocaleString("en-LK")}`;
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState([]);
@@ -239,8 +246,8 @@ function Field({ label, children }) {
 
 function TransactionCard({ item, categories, onSave, onDelete }) {
   const [type, setType] = useState(item.type);
-  const [amount, setAmount] = useState(item.amount ?? "");
-  const [date, setDate] = useState(item.tx_date || "");
+  const [amount, setAmount] = useState(transactionAmount(item) ?? "");
+  const [date, setDate] = useState(transactionDate(item) || "");
   const [merchant, setMerchant] = useState(item.merchant || "");
   const [account, setAccount] = useState(item.account || "");
   const [categoryId, setCategoryId] = useState(item.category_id || "");
@@ -250,8 +257,8 @@ function TransactionCard({ item, categories, onSave, onDelete }) {
 
   useEffect(() => {
     setType(item.type);
-    setAmount(item.amount ?? "");
-    setDate(item.tx_date || "");
+    setAmount(transactionAmount(item) ?? "");
+    setDate(transactionDate(item) || "");
     setMerchant(item.merchant || "");
     setAccount(item.account || "");
     setCategoryId(item.category_id || "");
@@ -261,9 +268,15 @@ function TransactionCard({ item, categories, onSave, onDelete }) {
 
   return (
     <article className="rounded-xl border border-slate-200 p-4">
-      <p className="font-semibold">{item.merchant || "Unknown merchant"} · {item.bank_name}</p>
-      <p className="mt-1 break-words text-sm text-slate-600">{item.raw_sms}</p>
-      <p className="mt-2 text-sm font-semibold">{item.type} · {money(item.amount)}</p>
+      <p className="font-semibold">{transactionDescription(item)} · {item.bank_name}</p>
+      <p className="mt-1 text-sm text-slate-600">{transactionDate(item) || "Date not in SMS"} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}</p>
+      {hasOriginalBankSms(item) && (
+        <details className="mt-2 rounded-lg bg-slate-50 px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-slate-600">Show original bank SMS</summary>
+          <p className="mt-2 break-words text-sm text-slate-600">{item.raw_sms}</p>
+        </details>
+      )}
+      <p className="mt-2 text-sm font-semibold">{item.type} · {money(transactionAmount(item))}</p>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Type">

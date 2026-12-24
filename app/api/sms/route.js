@@ -1,6 +1,16 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { matchTemplate } from "../../../lib/template-matcher";
+import {
+  extractSmsAccountEnding,
+  extractSmsAmount,
+  extractSmsDate,
+  extractSmsMerchant,
+  extractSmsTime,
+  normalizeAccountEnding,
+  normalizeSmsDate,
+  normalizeSmsTime,
+} from "../../../lib/sms-extract";
 
 export async function POST(request) {
   const secret = process.env.SMS_WEBHOOK_SECRET;
@@ -72,12 +82,12 @@ export async function POST(request) {
     }
   }
 
-  const rawAmount = matched?.fields.amount;
-  const parsedAmount = rawAmount
-    ? Number(rawAmount.replace(/[^\d.-]/g, ""))
-    : NaN;
-
-  const recognized = matched && Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const parsedAmount = extractSmsAmount(message, matched?.fields.amount);
+  const recognized = Boolean(matched && Number.isFinite(parsedAmount) && parsedAmount > 0);
+  const txDate = normalizeSmsDate(matched?.fields.date) || extractSmsDate(message);
+  const txTime = normalizeSmsTime(matched?.fields.time) || extractSmsTime(message);
+  const account = normalizeAccountEnding(matched?.fields.account) || extractSmsAccountEnding(message);
+  const merchant = matched?.fields.merchant?.trim() || extractSmsMerchant(message);
   const fingerprint = createHash("sha256").update(message).digest("hex");
 
   const transaction = {
@@ -85,11 +95,11 @@ export async function POST(request) {
     bank_id: recognized ? matched.bank.id : null,
     bank_name: recognized ? matched.bank.name : "Unknown",
     type: recognized ? matched.type : "Review",
-    tx_date: recognized ? matched.fields.date || null : null,
-    tx_time: recognized ? matched.fields.time || null : null,
-    amount: recognized ? parsedAmount : null,
-    account: recognized ? matched.fields.account || null : null,
-    merchant: recognized ? matched.fields.merchant || null : null,
+    tx_date: txDate,
+    tx_time: txTime,
+    amount: parsedAmount,
+    account: account || null,
+    merchant: merchant || null,
     category_id: recognized ? matched.categoryId || null : null,
     raw_sms: message,
     message_fingerprint: fingerprint,

@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  transactionAccountLabel,
+  transactionAmount,
+  transactionDate,
+  transactionDescription,
+} from "../lib/transaction-display";
 
 const money = (value) =>
   `LKR ${Number(value || 0).toLocaleString("en-LK", { maximumFractionDigits: 2 })}`;
@@ -36,12 +42,12 @@ export default function Home() {
   );
 
   const months = [...new Set(
-    transactions.filter((item) => item.tx_date).map((item) => item.tx_date.slice(0, 7))
+    transactions.map(transactionDate).filter(Boolean).map((date) => date.slice(0, 7))
   )].sort().reverse();
   const banks = [...new Set(transactions.map((item) => item.bank_name))].sort();
 
   const filtered = transactions.filter((item) =>
-    (month === "all" || item.tx_date?.startsWith(month)) &&
+    (month === "all" || transactionDate(item)?.startsWith(month)) &&
     (bank === "all" || item.bank_name === bank)
   );
 
@@ -108,12 +114,12 @@ export default function Home() {
                   {filtered.slice(0, 6).map((item) => (
                     <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">{item.merchant || item.raw_sms}</p>
+                        <p className="truncate text-sm font-semibold">{transactionDescription(item)}</p>
                         <p className="mt-1 text-xs text-slate-500">
-                          {item.tx_date || "Date not set"} · {item.bank_name} · {item.type}
+                          {transactionDate(item) || "Date not in SMS"} · {item.bank_name} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}
                         </p>
                       </div>
-                      <span className="shrink-0 text-sm font-semibold">{money(item.amount)}</span>
+                      <span className="shrink-0 text-sm font-semibold">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
                     </div>
                   ))}
                   {filtered.length === 0 && <p className="py-6 text-sm text-slate-500">No transactions yet.</p>}
