@@ -1,5 +1,6 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient as createAuthClient } from "../../../lib/supabase/server";
+import { extractSmsAccountReference, normalizeAccountEnding } from "../../../lib/sms-extract";
 
 async function getUserSession() {
   const authClient = await createAuthClient();
@@ -71,6 +72,50 @@ async function findEndingConflict(supabase, bankId, fields) {
       || (bank.debit_card_endings || []).some((ending) => cardEndings.has(ending));
   });
   return { conflict };
+}
+
+async function backfillUnknownTransactions(supabase, bank) {
+  const { data: rows, error } = await supabase
+    .from("transactions")
+    .select("id, account, raw_sms")
+    .eq("user_id", "default")
+    .is("bank_id", null)
+    .limit(1000);
+
+  if (error) {
+    console.error("Could not check existing transactions for bank endings:", error);
+    return 0;
+  }
+
+  let updated = 0;
+  for (const row of rows || []) {
+    const reference = extractSmsAccountReference(row.raw_sms || "");
+    const ending = normalizeAccountEnding(row.account) || reference?.ending;
+    if (!ending) continue;
+
+    const accountMatch = bank.credit_account_endings?.includes(ending);
+    const cardMatch = bank.debit_card_endings?.includes(ending);
+    const shouldMatch = reference?.kind === "account"
+      ? accountMatch
+      : reference?.kind === "card"
+        ? cardMatch
+        : accountMatch !== cardMatch;
+    if (!shouldMatch) continue;
+
+    const { error: updateError } = await supabase
+      .from("transactions")
+      .update({ bank_id: bank.id, bank_name: bank.name })
+      .eq("id", row.id)
+      .eq("user_id", "default")
+      .is("bank_id", null);
+    if (updateError) {
+      console.error("Could not assign existing transaction to bank:", updateError);
+    } else {
+      updated += 1;
+    }
+  }
+
+  return updated;
 }
 
 async function readJson(request) {
@@ -176,7 +221,8 @@ export async function POST(request) {
     );
   }
 
-  return Response.json({ ok: true, bank: data }, { status: 201 });
+  const backfilledCount = await backfillUnknownTransactions(supabase, data);
+  return Response.json({ ok: true, bank: data, backfilledCount }, { status: 201 });
 }
 
 export async function PATCH(request) {
@@ -246,7 +292,8 @@ export async function PATCH(request) {
     );
   }
 
-  return Response.json({ ok: true, bank: data });
+  const backfilledCount = await backfillUnknownTransactions(supabase, data);
+  return Response.json({ ok: true, bank: data, backfilledCount });
 }
 
 export async function DELETE(request) {
