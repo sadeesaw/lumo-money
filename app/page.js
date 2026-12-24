@@ -110,13 +110,9 @@ export default function Home() {
   });
   const incomeMax = Math.max(1, ...monthlyFlow.map((item) => item.income));
   const expenseMax = Math.max(1, ...monthlyFlow.map((item) => item.expenses));
-  const incomeAxisMax = Math.max(10000, Math.ceil(incomeMax / 10000) * 10000);
-  const expenseAxisMax = Math.max(10000, Math.ceil(expenseMax / 10000) * 10000);
-  const incomeTicks = Array.from({ length: incomeAxisMax / 10000 }, (_, index) => (index + 1) * 10000);
-  const expenseTicks = Array.from({ length: expenseAxisMax / 10000 }, (_, index) => (index + 1) * 10000);
-  const chartX = (index) => 45 + index * 30;
-  const incomeY = (amount) => 78 - amount / incomeAxisMax * 48;
-  const expenseY = (amount) => 148 - amount / expenseAxisMax * 48;
+  const chartX = (index) => 24 + index * 30;
+  const incomeY = (amount) => 78 - amount / incomeMax * 48;
+  const expenseY = (amount) => 148 - amount / expenseMax * 48;
   const incomePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + incomeY(item.income)).join(" ");
   const expensePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + expenseY(item.expenses)).join(" ");
   const chartMonthAtPointer = (event, svg) => {
@@ -124,7 +120,7 @@ export default function Home() {
     point.x = event.clientX;
     point.y = event.clientY;
     const chartXPosition = point.matrixTransform(svg.getScreenCTM().inverse()).x;
-    const index = Math.round((chartXPosition - 45) / 30);
+    const index = Math.round((chartXPosition - 24) / 30);
     setActiveChartMonth(Math.max(0, Math.min(11, index)));
   };
 
@@ -235,10 +231,9 @@ export default function Home() {
                   <select aria-label="Chart year" value={chartYear} onChange={(event) => setChartYear(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="all">All years</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3"><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Income</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].income)}</p></div><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Expenses</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].expenses)}</p></div></div>
-                <svg viewBox="0 0 410 190" role="img" aria-label="Monthly income and expenses in separate panels. Amount scales are marked in ten thousand LKR steps. Drag the dotted month marker to inspect a month." className="mt-3 h-44 w-full touch-none select-none" onPointerMove={(event) => { if (isDraggingChart) chartMonthAtPointer(event, event.currentTarget); }} onPointerUp={() => setIsDraggingChart(false)} onPointerCancel={() => setIsDraggingChart(false)}>
-                  <line x1="45" x2="375" y1="89" y2="89" stroke="#cbd5e1" />
-                  {incomeTicks.map((tick) => <g key={`income-${tick}`}><line x1="45" x2="375" y1={incomeY(tick)} y2={incomeY(tick)} stroke="#e8edf3" strokeDasharray="3 4" /><text x="39" y={incomeY(tick) + 3} textAnchor="end" fontSize="9" fill="#64748b">{tick / 1000}k</text></g>)}
-                  {expenseTicks.map((tick) => <g key={`expense-${tick}`}><line x1="45" x2="375" y1={expenseY(tick)} y2={expenseY(tick)} stroke="#e8edf3" strokeDasharray="3 4" /><text x="39" y={expenseY(tick) + 3} textAnchor="end" fontSize="9" fill="#64748b">{tick / 1000}k</text></g>)}
+                <svg viewBox="0 0 390 190" role="img" aria-label="Monthly income and expenses in separate panels. Drag the dotted month marker to inspect a month." className="mt-3 h-44 w-full touch-none select-none" onPointerMove={(event) => { if (isDraggingChart) chartMonthAtPointer(event, event.currentTarget); }} onPointerUp={() => setIsDraggingChart(false)} onPointerCancel={() => setIsDraggingChart(false)}>
+                  <line x1="24" x2="354" y1="89" y2="89" stroke="#cbd5e1" />
+                  <line x1="24" x2="354" y1="30" y2="30" stroke="#e8edf3" strokeDasharray="3 4" /><line x1="24" x2="354" y1="148" y2="148" stroke="#e8edf3" strokeDasharray="3 4" />
                   <path d={incomePath} fill="none" stroke="#1d3557" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><path d={expensePath} fill="none" stroke="#f2b544" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                   <line x1={chartX(activeChartMonth)} x2={chartX(activeChartMonth)} y1="18" y2="154" stroke="#64748b" strokeDasharray="4 4" pointerEvents="none" />
                   <rect x={chartX(activeChartMonth) - 9} y="13" width="18" height="146" fill="transparent" className="cursor-ew-resize" onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); setIsDraggingChart(true); chartMonthAtPointer(event, event.currentTarget.ownerSVGElement); }} />
