@@ -20,6 +20,8 @@ export default function Home() {
   const [year, setYear] = useState("all");
   const [month, setMonth] = useState("12months");
   const [bank, setBank] = useState("all");
+  const [chartYear, setChartYear] = useState("all");
+  const [activeChartMonth, setActiveChartMonth] = useState(11);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -96,6 +98,20 @@ export default function Home() {
       return result;
     }, {});
   const maxCategory = Math.max(1, ...Object.values(totals));
+  const monthLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthlyFlow = monthLabels.map((label, index) => {
+    const monthNumber = String(index + 1).padStart(2, "0");
+    const monthTransactions = transactions.filter((item) => {
+      const date = transactionDate(item);
+      return date && date.slice(5, 7) === monthNumber && (chartYear === "all" || date.slice(0, 4) === chartYear);
+    });
+    return { label, income: monthTransactions.filter((item) => item.type === "Credit").reduce((sum, item) => sum + Number(item.amount || 0), 0), expenses: monthTransactions.filter((item) => item.type === "Debit").reduce((sum, item) => sum + Number(item.amount || 0), 0) };
+  });
+  const flowMax = Math.max(1, ...monthlyFlow.flatMap((item) => [item.income, item.expenses]));
+  const chartX = (index) => 24 + index * 30;
+  const chartY = (amount) => 148 - amount / flowMax * 118;
+  const incomePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + chartY(item.income)).join(" ");
+  const expensePath = monthlyFlow.map((item, index) => (index ? "L" : "M") + chartX(index) + "," + chartY(item.expenses)).join(" ");
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 sm:px-6 md:px-8">
@@ -185,7 +201,7 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2">
+              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-3">
                 <h2 className="font-semibold">Event Spending</h2>
                 <p className="mt-1 text-sm text-slate-500">All-time spending across months</p>
                 <div className="mt-5 space-y-4">
@@ -197,9 +213,24 @@ export default function Home() {
                   ))}
                 </div>
               </div>
+
+              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div><h2 className="font-semibold">Income &amp; Expenses</h2><p className="mt-1 text-xs text-slate-500">Monthly totals · {chartYear === "all" ? "all years combined" : chartYear}</p></div>
+                  <select aria-label="Chart year" value={chartYear} onChange={(event) => setChartYear(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="all">All years</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3"><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Income</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].income)}</p></div><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Expenses</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].expenses)}</p></div></div>
+                <svg viewBox="0 0 390 190" role="img" aria-label="Monthly income and expenses line chart. Touch or move over a month to see its totals." className="mt-3 h-44 w-full touch-pan-y" onPointerMove={(event) => { const rect = event.currentTarget.getBoundingClientRect(); const index = Math.round(((event.clientX - rect.left) / rect.width * 390 - 24) / 30); setActiveChartMonth(Math.max(0, Math.min(11, index))); }}>
+                  {[30, 89, 148].map((y) => <line key={y} x1="24" x2="354" y1={y} y2={y} stroke="#e8edf3" strokeDasharray="3 4" />)}
+                  <line x1={chartX(activeChartMonth)} x2={chartX(activeChartMonth)} y1="18" y2="154" stroke="#64748b" strokeDasharray="4 4" />
+                  <path d={incomePath} fill="none" stroke="#1d3557" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /><path d={expensePath} fill="none" stroke="#f2b544" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  <circle cx={chartX(activeChartMonth)} cy={chartY(monthlyFlow[activeChartMonth].income)} r="5" fill="#1d3557" /><circle cx={chartX(activeChartMonth)} cy={chartY(monthlyFlow[activeChartMonth].expenses)} r="5" fill="#f2b544" />
+                  {monthLabels.map((label, index) => <text key={label} x={chartX(index)} y="179" textAnchor="middle" fontSize="10" fill="#64748b">{label}</text>)}
+                </svg>
+                <div className="mt-1 flex justify-center gap-5 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#1d3557]" />Income</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-[#f2b544]" />Expenses</span></div>
+              </div>
             </section>
           </>
-        )}
       </div>
     </main>
   );
