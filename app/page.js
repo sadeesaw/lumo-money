@@ -74,6 +74,7 @@ export default function Home() {
   const rollingStart = `${rollingStartDate.getFullYear()}-${String(rollingStartDate.getMonth() + 1).padStart(2, "0")}`;
 
   const filtered = transactions.filter((item) => {
+    if (item.approval_status && item.approval_status !== "approved") return false;
     const date = transactionDate(item);
     if (!date) return false;
     const transactionYear = date.slice(0, 4);
@@ -98,6 +99,7 @@ export default function Home() {
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
   const categoryFiltered = transactions.filter((item) => {
+    if (item.approval_status && item.approval_status !== "approved") return false;
     const date = transactionDate(item);
     return date && date.slice(0, 4) === categoryYear && (bank === "all" || item.bank_name === bank);
   });

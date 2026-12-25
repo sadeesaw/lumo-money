@@ -22,7 +22,7 @@ export async function GET() {
   const [transactionsResult, categoriesResult, banksResult, eventsResult] = await Promise.all([
     supabase
       .from("transactions")
-      .select("id, bank_id, bank_name, event_id, tx_date, tx_time, type, amount, account, from_account, to_account, merchant, category_id, raw_sms, created_at")
+      .select("id, bank_id, bank_name, event_id, tx_date, tx_time, type, suggested_type, approval_status, sender, amount, account, from_account, to_account, merchant, category_id, raw_sms, created_at")
       .eq("user_id", "default")
       .order("created_at", { ascending: false }),
     supabase
@@ -53,6 +53,7 @@ export async function GET() {
   const events = eventsResult.error ? [] : eventsResult.data || [];
   const banks = banksResult.data || [];
   const transactions = (transactionsResult.data || []).map((transaction) => {
+    if (transaction.approval_status === "pending" || transaction.approval_status === "rejected") return { ...transaction, type: "Review" };
     if (transaction.bank_name !== "Unknown" && transaction.bank_id) return transaction;
 
     const reference = extractSmsAccountReference(transaction.raw_sms || "");

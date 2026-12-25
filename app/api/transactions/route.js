@@ -141,6 +141,10 @@ export async function PATCH(request) {
   }
 
   if (Object.hasOwn(body, "category_id")) updates.category_id = body.category_id || null;
+  if (Object.hasOwn(body, "approval_status")) {
+    if (!["pending", "approved", "rejected"].includes(body.approval_status)) return Response.json({ ok: false, message: "Invalid approval status." }, { status: 400 });
+    updates.approval_status = body.approval_status;
+  }
   if (Object.hasOwn(body, "merchant")) updates.merchant = body.merchant?.trim() || null;
   if (Object.hasOwn(body, "account")) updates.account = body.account?.trim() || null;
   if (Object.hasOwn(body, "from_account")) updates.from_account = body.from_account?.trim() || null;
@@ -200,6 +204,11 @@ export async function DELETE(request) {
   }
 
   const body = await readBody(request);
+  if (Array.isArray(body?.ids) && body.ids.length) {
+    const { error } = await database().from("transactions").delete().in("id", body.ids).eq("user_id", "default");
+    if (error) return Response.json({ ok: false, message: "Could not delete selected transactions." }, { status: 500 });
+    return Response.json({ ok: true });
+  }
   if (!body?.id) {
     return Response.json({ ok: false, message: "Transaction ID is required." }, { status: 400 });
   }
