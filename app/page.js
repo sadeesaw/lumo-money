@@ -22,6 +22,7 @@ export default function Home() {
   const [bank, setBank] = useState("all");
   const [chartYear, setChartYear] = useState("2026");
   const [categoryYear, setCategoryYear] = useState("2026");
+  const [collectiveYear, setCollectiveYear] = useState("2026");
   const [activeChartMonth, setActiveChartMonth] = useState(11);
   const [isDraggingChart, setIsDraggingChart] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -32,6 +33,7 @@ export default function Home() {
     setToday(currentDate.toISOString().slice(0, 10));
     setChartYear(String(currentDate.getFullYear()));
     setCategoryYear(String(currentDate.getFullYear()));
+    setCollectiveYear(String(currentDate.getFullYear()));
     async function load() {
       try {
         const response = await fetch("/api/data", { cache: "no-store" });
@@ -85,7 +87,7 @@ export default function Home() {
 
   const investmentCategoryIds = new Set(categories.filter((item) => item.name.toLowerCase().includes("investment")).map((item) => item.id));
   const totalInvestments = transactions.filter((item) => item.type === "Debit" && investmentCategoryIds.has(item.category_id)).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  const eventTotals = events.map((event) => ({ ...event, total: transactions.filter((item) => item.event_id === event.id && ["Debit", "Withdrawal", "Transfer"].includes(item.type)).reduce((sum, item) => sum + Number(item.amount || 0), 0) })).filter((event) => event.total > 0).sort((a, b) => b.total - a.total);
+  const eventTotals = events.map((event) => ({ ...event, total: transactions.filter((item) => item.event_id === event.id && ["Debit", "Withdrawal", "Transfer"].includes(item.type) && transactionDate(item)?.slice(0, 4) === collectiveYear).reduce((sum, item) => sum + Number(item.amount || 0), 0) })).filter((event) => event.total > 0).sort((a, b) => b.total - a.total);
   const maxEvent = Math.max(1, ...eventTotals.map((item) => item.total));
 
   const income = filtered
@@ -224,8 +226,10 @@ export default function Home() {
               </div>
 
               <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-3">
-                <h2 className="font-semibold">Collective Spending</h2>
-                <p className="mt-1 text-sm text-slate-500">Spending on events, trips, and occasions</p>
+                <div className="flex items-start justify-between gap-3">
+                  <div><h2 className="font-semibold">Collective Spending</h2><p className="mt-1 text-sm text-slate-500">Spending on events, trips, and occasions · {collectiveYear}</p></div>
+                  <select aria-label="Collective spending year" value={collectiveYear} onChange={(event) => setCollectiveYear(event.target.value)} className="min-h-9 shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-sm">{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+                </div>
                 <div className="mt-5 space-y-4">
                   {eventTotals.length === 0 ? <p className="text-sm text-slate-500">Create an event and assign transactions to see spending here.</p> : eventTotals.map((event) => (
                     <div key={event.id}>
