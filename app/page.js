@@ -21,6 +21,7 @@ export default function Home() {
   const [month, setMonth] = useState("12months");
   const [bank, setBank] = useState("all");
   const [chartYear, setChartYear] = useState("2026");
+  const [categoryYear, setCategoryYear] = useState("2026");
   const [activeChartMonth, setActiveChartMonth] = useState(11);
   const [isDraggingChart, setIsDraggingChart] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -30,6 +31,7 @@ export default function Home() {
     const currentDate = new Date();
     setToday(currentDate.toISOString().slice(0, 10));
     setChartYear(String(currentDate.getFullYear()));
+    setCategoryYear(String(currentDate.getFullYear()));
     async function load() {
       try {
         const response = await fetch("/api/data", { cache: "no-store" });
@@ -93,7 +95,11 @@ export default function Home() {
     .filter((item) => item.type === "Debit")
     .reduce((sum, item) => sum + Number(item.amount || 0), 0);
 
-  const totals = filtered
+  const categoryFiltered = transactions.filter((item) => {
+    const date = transactionDate(item);
+    return date && date.slice(0, 4) === categoryYear && (bank === "all" || item.bank_name === bank);
+  });
+  const totals = categoryFiltered
     .filter((item) => item.type === "Debit")
     .reduce((result, item) => {
       const name = categoryById[item.category_id]?.name || "Uncategorized";
@@ -181,14 +187,15 @@ export default function Home() {
 
                 <div className="mt-4 space-y-2">
                   {filtered.slice(0, 6).map((item) => (
-                    <div key={item.id} className="flex min-w-0 flex-row flex-wrap items-baseline justify-between gap-x-2 gap-y-1 rounded-xl border border-slate-100 p-3">
-                      <div className="min-w-0">
+                    <div key={item.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-100 p-3">
+                      <TransactionDirection type={item.type} className="h-9 w-9" />
+                      <div className="min-w-0 flex-1">
                         <p className="break-words text-sm font-semibold leading-snug">{transactionDescription(item)}</p>
                         <p className="mt-1 break-words text-xs text-slate-500">
                           {transactionDate(item) || "Date not in SMS"} · {item.bank_name} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}
                         </p>
                       </div>
-                      <span className="whitespace-nowrap text-sm font-semibold">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
+                      <span className="whitespace-nowrap text-right text-sm font-semibold">{transactionAmount(item) == null ? "Amount unknown" : money(transactionAmount(item))}</span>
                     </div>
                   ))}
                   {filtered.length === 0 && <p className="py-6 text-sm text-slate-500">No transactions yet.</p>}
@@ -196,8 +203,10 @@ export default function Home() {
               </div>
 
               <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2">
-                <h2 className="font-semibold">Spending By Category</h2>
-                <p className="mt-1 text-sm text-slate-500">Debit transactions</p>
+                <div className="flex items-start justify-between gap-3">
+                  <div><h2 className="font-semibold">Spending By Category</h2><p className="mt-1 text-sm text-slate-500">Debit transactions · {categoryYear}</p></div>
+                  <select aria-label="Spending by category year" value={categoryYear} onChange={(event) => setCategoryYear(event.target.value)} className="min-h-9 shrink-0 rounded-lg border border-slate-200 bg-white px-2 text-sm">{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+                </div>
                 <div className="mt-5 space-y-4">
                   {Object.entries(totals).length === 0 ? (
                     <p className="text-sm text-slate-500">No debit transactions yet.</p>
@@ -259,5 +268,21 @@ function Kpi({ title, amount }) {
       <p className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">{money(amount)}</p>
       <p className="mt-1 text-xs text-slate-400">From saved transactions</p>
     </div>
+  );
+}
+
+function TransactionDirection({ type, className = "h-10 w-10" }) {
+  const isCredit = type === "Credit";
+  const isDebit = type === "Debit";
+  const color = isCredit ? "text-emerald-600" : isDebit ? "text-rose-600" : "text-slate-500";
+
+  return (
+    <span aria-label={type} title={type} className={`flex shrink-0 items-center justify-center rounded-full border border-white bg-white shadow-[0_2px_9px_rgba(29,53,87,0.14)] ${className}`}>
+      {isCredit || isDebit ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-5 w-5 ${color}`} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          {isCredit ? <><path d="M4 12h15" /><path d="m13 5 7 7-7 7" /></> : <><path d="M20 12H5" /><path d="m11 5-7 7 7 7" /></>}
+        </svg>
+      ) : <span className="text-xl leading-none text-slate-500">·</span>}
+    </span>
   );
 }

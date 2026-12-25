@@ -282,12 +282,10 @@ function Field({ label, children }) {
 function TransactionRow({ item, onEdit, onDelete }) {
   const isCredit = item.type === "Credit";
   const isDebit = item.type === "Debit";
-  const arrow = isCredit ? "→" : isDebit ? "←" : "·";
-  const color = isCredit ? "text-emerald-600 bg-emerald-50" : isDebit ? "text-rose-600 bg-rose-50" : "text-slate-500 bg-slate-100";
 
   return (
     <article className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 sm:gap-4 sm:p-4">
-      <span aria-label={isCredit ? "Credit" : isDebit ? "Debit" : item.type} title={item.type} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl font-semibold ${color}`}>{arrow}</span>
+      <TransactionDirection type={item.type} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{transactionDescription(item)}</p>
         <p className="mt-1 truncate text-xs text-slate-500 sm:text-sm">{transactionDate(item) || "Date not in SMS"} · {item.bank_name || "Unknown"} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}</p>
@@ -302,6 +300,22 @@ function TransactionRow({ item, onEdit, onDelete }) {
         </button>
       </div>
     </article>
+  );
+}
+
+function TransactionDirection({ type, className = "h-10 w-10" }) {
+  const isCredit = type === "Credit";
+  const isDebit = type === "Debit";
+  const color = isCredit ? "text-emerald-600" : isDebit ? "text-rose-600" : "text-slate-500";
+
+  return (
+    <span aria-label={type} title={type} className={`flex shrink-0 items-center justify-center rounded-full border border-white bg-white shadow-[0_2px_9px_rgba(29,53,87,0.14)] ${className}`}>
+      {isCredit || isDebit ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true" className={`h-5 w-5 ${color}`} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+          {isCredit ? <><path d="M4 12h15" /><path d="m13 5 7 7-7 7" /></> : <><path d="M20 12H5" /><path d="m11 5-7 7 7 7" /></>}
+        </svg>
+      ) : <span className="text-xl leading-none text-slate-500">·</span>}
+    </span>
   );
 }
 
