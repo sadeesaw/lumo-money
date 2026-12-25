@@ -20,14 +20,16 @@ export default function Home() {
   const [year, setYear] = useState("all");
   const [month, setMonth] = useState("12months");
   const [bank, setBank] = useState("all");
-  const [chartYear, setChartYear] = useState("all");
+  const [chartYear, setChartYear] = useState("2026");
   const [activeChartMonth, setActiveChartMonth] = useState(11);
   const [isDraggingChart, setIsDraggingChart] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setToday(new Date().toISOString().slice(0, 10));
+    const currentDate = new Date();
+    setToday(currentDate.toISOString().slice(0, 10));
+    setChartYear(String(currentDate.getFullYear()));
     async function load() {
       try {
         const response = await fetch("/api/data", { cache: "no-store" });
@@ -104,7 +106,7 @@ export default function Home() {
     const monthNumber = String(index + 1).padStart(2, "0");
     const monthTransactions = transactions.filter((item) => {
       const date = transactionDate(item);
-      return date && date.slice(5, 7) === monthNumber && (chartYear === "all" || date.slice(0, 4) === chartYear);
+      return date && date.slice(5, 7) === monthNumber && date.slice(0, 4) === chartYear;
     });
     return { label, income: monthTransactions.filter((item) => item.type === "Credit").reduce((sum, item) => sum + Number(item.amount || 0), 0), expenses: monthTransactions.filter((item) => item.type === "Debit").reduce((sum, item) => sum + Number(item.amount || 0), 0) };
   });
@@ -227,8 +229,8 @@ export default function Home() {
 
               <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2">
                 <div className="flex items-start justify-between gap-3">
-                  <div><h2 className="font-semibold">Income &amp; Expenses</h2><p className="mt-1 text-xs text-slate-500">Monthly totals · {chartYear === "all" ? "all years combined" : chartYear}</p></div>
-                  <select aria-label="Chart year" value={chartYear} onChange={(event) => setChartYear(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="all">All years</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+                  <div><h2 className="font-semibold">Income &amp; Expenses</h2><p className="mt-1 text-xs text-slate-500">Monthly totals · {chartYear}</p></div>
+                  <select aria-label="Chart year" value={chartYear} onChange={(event) => setChartYear(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm">{years.map((item) => <option key={item} value={item}>{item}</option>)}</select>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-3"><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Income</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].income)}</p></div><div><p className="text-xs text-slate-500">{monthLabels[activeChartMonth]} Expenses</p><p className="font-semibold">{money(monthlyFlow[activeChartMonth].expenses)}</p></div></div>
                 <svg viewBox="0 0 390 190" role="img" aria-label="Monthly income and expenses in separate panels. Drag the dotted month marker to inspect a month." className="mt-3 h-44 w-full touch-none select-none" onPointerMove={(event) => { if (isDraggingChart) chartMonthAtPointer(event, event.currentTarget); }} onPointerUp={() => setIsDraggingChart(false)} onPointerCancel={() => setIsDraggingChart(false)}>

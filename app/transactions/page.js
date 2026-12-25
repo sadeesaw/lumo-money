@@ -40,6 +40,7 @@ export default function TransactionsPage() {
   const [showForm, setShowForm] = useState(false);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [editingItem, setEditingItem] = useState(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,10 +60,8 @@ export default function TransactionsPage() {
   }, []);
 
   const movement = entry.type === "Withdrawal" || entry.type === "Transfer";
-  const reviewCount = transactions.filter((item) => item.type === "Review").length;
-
   const visible = transactions.filter((item) => {
-    if (filter === "review" && item.type !== "Review") return false;
+    if (filter !== "all" && item.type !== filter) return false;
     if (!search.trim()) return true;
     const query = search.toLowerCase();
     return [item.merchant, item.raw_sms, item.bank_name, item.account, item.from_account, item.to_account]
@@ -124,8 +123,11 @@ export default function TransactionsPage() {
 
       setMessage("Transaction updated.");
       await loadData();
+      setEditingItem(null);
+      return true;
     } catch (err) {
       setError(err.message);
+      return false;
     }
   }
 
@@ -145,6 +147,7 @@ export default function TransactionsPage() {
     }
 
     setMessage("Transaction deleted.");
+    setEditingItem(null);
     await loadData();
   }
 
@@ -243,20 +246,30 @@ export default function TransactionsPage() {
 
         <section className="rounded-2xl bg-white p-5 shadow-sm">
           <div className="flex flex-wrap justify-between gap-3">
-            <div className="flex gap-2">
-              <button onClick={() => setFilter("all")} className="rounded-lg border px-4 py-2">All ({transactions.length})</button>
-              <button onClick={() => setFilter("review")} className="rounded-lg border px-4 py-2">Review ({reviewCount})</button>
-            </div>
-            <input className="rounded-lg border px-3 py-2" placeholder="Search transactions" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <select aria-label="Filter transactions by type" className="input min-w-44 sm:w-auto" value={filter} onChange={(e) => setFilter(e.target.value)}>
+              <option value="all">All transaction types</option>
+              <option value="Credit">Credits</option>
+              <option value="Debit">Debits</option>
+              <option value="Withdrawal">Withdrawals</option>
+              <option value="Transfer">Transfers</option>
+              <option value="Review">Needs review</option>
+            </select>
+            <input className="input min-w-0 sm:w-72" placeholder="Search transactions" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
 
           <div className="mt-5 space-y-4">
             {visible.map((item) => (
-              <TransactionCard key={item.id} item={item} categories={categories} banks={banks} events={events} onSave={updateTransaction} onDelete={deleteTransaction} />
+              <TransactionRow key={item.id} item={item} onEdit={() => setEditingItem(item)} onDelete={deleteTransaction} />
             ))}
             {visible.length === 0 && <p className="py-8 text-center text-slate-500">No matching transactions.</p>}
           </div>
         </section>
+
+        {editingItem && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditingItem(null); }}>
+            <TransactionEditor key={editingItem.id} item={editingItem} categories={categories} banks={banks} events={events} onSave={updateTransaction} onDelete={deleteTransaction} onClose={() => setEditingItem(null)} />
+          </div>
+        )}
       </div>
     </main>
   );
@@ -266,7 +279,33 @@ function Field({ label, children }) {
   return <label className="block text-sm font-medium">{label}{children}</label>;
 }
 
-function TransactionCard({ item, categories, banks, events, onSave, onDelete }) {
+function TransactionRow({ item, onEdit, onDelete }) {
+  const isCredit = item.type === "Credit";
+  const isDebit = item.type === "Debit";
+  const arrow = isCredit ? "→" : isDebit ? "←" : "·";
+  const color = isCredit ? "text-emerald-600 bg-emerald-50" : isDebit ? "text-rose-600 bg-rose-50" : "text-slate-500 bg-slate-100";
+
+  return (
+    <article className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 sm:gap-4 sm:p-4">
+      <span aria-label={isCredit ? "Credit" : isDebit ? "Debit" : item.type} title={item.type} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-2xl font-semibold ${color}`}>{arrow}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">{transactionDescription(item)}</p>
+        <p className="mt-1 truncate text-xs text-slate-500 sm:text-sm">{transactionDate(item) || "Date not in SMS"} · {item.bank_name || "Unknown"} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}</p>
+      </div>
+      <p className={`shrink-0 text-right text-sm font-semibold sm:text-base ${isCredit ? "text-emerald-700" : isDebit ? "text-rose-700" : "text-slate-900"}`}>{money(transactionAmount(item))}</p>
+      <div className="flex shrink-0 items-center gap-1">
+        <button type="button" aria-label={`Edit ${transactionDescription(item)}`} title="Edit transaction" onClick={onEdit} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z" /></svg>
+        </button>
+        <button type="button" aria-label={`Delete ${transactionDescription(item)}`} title="Delete transaction" onClick={() => onDelete(item)} className="flex h-10 w-10 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function TransactionEditor({ item, categories, banks, events, onSave, onDelete, onClose }) {
   const [type, setType] = useState(item.type);
   const [amount, setAmount] = useState(transactionAmount(item) ?? "");
   const [date, setDate] = useState(transactionDate(item) || "");
@@ -293,8 +332,11 @@ function TransactionCard({ item, categories, banks, events, onSave, onDelete }) 
   }, [item]);
 
   return (
-    <article className="rounded-xl border border-slate-200 p-4">
-      <p className="font-semibold">{transactionDescription(item)} · {item.bank_name}</p>
+    <article role="dialog" aria-modal="true" aria-labelledby="transaction-editor-title" className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/70 bg-white p-4 shadow-2xl sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <div><h2 id="transaction-editor-title" className="text-lg font-semibold">Edit transaction</h2><p className="mt-1 text-sm text-slate-500">{transactionDescription(item)} · {item.bank_name || "Unknown"}</p></div>
+        <button type="button" aria-label="Close editor" onClick={onClose} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-slate-500 hover:bg-slate-100">×</button>
+      </div>
       <p className="mt-1 text-sm text-slate-600">{transactionDate(item) || "Date not in SMS"} · {item.type}{transactionAccountLabel(item) && <> · {transactionAccountLabel(item)}</>}</p>
       {hasOriginalBankSms(item) && (
         <details className="mt-2 rounded-lg bg-slate-50 px-3 py-2">
@@ -370,7 +412,7 @@ function TransactionCard({ item, categories, banks, events, onSave, onDelete }) 
             from_account: fromAccount,
             to_account: toAccount,
           })}
-          className="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white"
+          className="rounded-lg bg-slate-800 px-4 py-2 font-semibold text-white"
         >
           Save changes
         </button>
